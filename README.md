@@ -28,7 +28,7 @@ Start it now, and at every login:
 brew services start jig-screen
 ```
 
-Look for the small agent's head in the menu bar. Pick **Preview now** to see the screen with the
+Look for the small agent's head in the menu bar. Pick **Open Jig Screen** to see the screen with the
 sample data.
 
 Homebrew builds the app on your Mac from this code. That is why it opens with no warning from
@@ -58,13 +58,14 @@ password are your lock, so keep both.
 A mouse move does not close the screen. It shows the pointer, so you can click what is on it:
 
 - Click **Decisions** to open your Decision Desk in the browser (when Jig has a desk set).
+- Click a fleet worker to open its log in a window of its own.
 - Click anywhere else, or press any key, to close the screen.
 
 ## The menu
 
 | Item | What it does |
 | --- | --- |
-| **Preview now** | Shows the screen at once. |
+| **Open Jig Screen** | Shows the screen at once, any time. |
 | **Open Decision Desk** | Opens your desk in the browser. Shows only when Jig has a desk set. |
 | **Start after** | How long the Mac is idle before the screen shows. 5 minutes at first. |
 | **Data source** | Where the status comes from. See below. |
@@ -112,6 +113,13 @@ The app reads the status once a minute for the icon, also while the screen is aw
   - **A strip of 12 bars.** The agent's tool calls in each of the last 12 minutes, newest on the right.
   - **What it does now:** "running a command", "editing files", "thinking", "background work".
   - The heading has the tool calls a minute across every agent.
+- **Fleet workers** show under **Working** too, as "shop worker 2": Jig's background workers
+  (`jig fleet`), which no session list shows. Each row has the worker's issue and its **last move**:
+  the tool its Claude session called last, and how long ago. A worker with no move for 10 minutes
+  is **stalled**, in red. A worker that is picking or waiting for an issue has no row.
+  Click a worker to see its log: the worker's own, then its Claude session's. The window reads
+  them again every 5 seconds. With a status from another Mac, the log is not here: the window says
+  what to run there.
 - **Done · ready to archive.** The two sessions that finished last, one line each.
 - **Footer.** Three counts of the issues outside the sessions: **Decisions** (the issues that wait
   on you, in amber), **To do** (the issues an agent can take) and **Shipped today**. An amber line
@@ -196,6 +204,10 @@ Anything can write this file. Jig writes it with `jig status --json`. The sample
 - `onDesk` is optional: on a waiting issue, `false` means it has no Decision Desk card yet.
   The panel shows "background work", and never calls that agent stalled.
 - `deskUrl` is optional: the Decision Desk's link. Only an `https` link opens.
+- `fleets` is optional: Jig's fleet runs (`jig fleet json`). Each worker has `slot`, `state`,
+  `issue`, `since`, `lastMove`, `lastMoveAt`, `stuck`, `log` and `claudeLog`. An agent whose
+  `fleet` is `{"run", "slot"}` is that worker's session: it shows once, as the worker.
+  The app reads a log only inside `~/.claude/jig/fleet`, and only a `.log` file.
 - `activity` and `toolCalls` are optional. `activity` is the name of the tool the agent called last
   (`""` while it thinks). `toolCalls` counts its tool calls so far: the app draws the strip from
   how much it grows. With neither, the pulse and the strip follow `lastHeartbeat` alone.

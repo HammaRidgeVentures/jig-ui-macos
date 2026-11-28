@@ -14,7 +14,7 @@ var utc = Calendar(identifier: .gregorian)
 utc.timeZone = TimeZone(identifier: "UTC")!
 let board = Board(file, now: now, calendar: utc)
 
-check("the sample decodes: items", 20, file.items.count)
+check("the sample decodes: items", 21, file.items.count)
 check("the sample decodes: agents", 6, file.agents.count)
 check("blocked: the sessions that wait, longest wait first", ["session:a1", "session:c3"], board.blocked.map(\.id))
 check("blocked: a kind comes through", .approval, board.blocked[0].kind)
@@ -29,13 +29,14 @@ let noDesk = StatusFile(updatedAt: now, items: [
     .init(id: "session:x", title: "C", kind: .question, state: .waitingUser, agent: "shop", onDesk: false),
 ], agents: [])
 check("off the Desk: unknown and on-Desk issues and sessions don't count", 0, Board(noDesk, now: now).offDesk)
-check("working: an agent that waits on the owner is left out", ["feeds", "site", "news", "shop 2"], board.workers.map(\.name))
-check("working: a heartbeat older than 10 minutes is stalled", [true, false, false, false], board.workers.map(\.stalled))
-check("working: the task is the agent's item", "Speed up the pricing page", board.workers[1].task)
-check("working: an agent on an issue shows its number", "#208 · Fix the cart total when a coupon is removed", board.workers[3].line)
-check("working: a session with no issue shows its title", "Nightly import of supplier feeds", board.workers[0].line)
-check("working: a session whose turn ended works in the background", [false, false, true, false], board.workers.map(\.background))
-check("working: background work is never stalled", .steady, board.workers[2].pulse(at: now.addingTimeInterval(3600)))
+func w(_ name: String) -> Board.Worker { board.workers.first { $0.name == name }! }
+check("working: an agent that waits on the owner is left out; stalled first", ["shop worker 1", "feeds", "site", "news", "shop 2"], board.workers.map(\.name))
+check("working: a heartbeat older than 10 minutes is stalled", [true, true, false, false, false], board.workers.map(\.stalled))
+check("working: the task is the agent's item", "Speed up the pricing page", w("site").task)
+check("working: an agent on an issue shows its number", "#208 · Fix the cart total when a coupon is removed", w("shop 2").line)
+check("working: a session with no issue shows its title", "Nightly import of supplier feeds", w("feeds").line)
+check("working: a session whose turn ended works in the background", [false, false, false, true, false], board.workers.map(\.background))
+check("working: background work is never stalled", .steady, w("news").pulse(at: now.addingTimeInterval(3600)))
 check("running: the agents at work that are not stalled", 3, board.running)
 check("done: the sessions that wait to be archived", ["session:g7"], board.finished.map(\.id))
 check("footer: to do", 5, board.queued)
@@ -49,6 +50,58 @@ let older = StatusFile(updatedAt: now, items: [.init(id: "session:x", title: "Pi
 check("an older writer's waiting session is blocked", [1, 0, 0], [Board(older, now: now).blocked.count, Board(older, now: now).decisions, Board(older, now: now).workers.count])
 check("fresh data is not stale", false, board.isStale(now: now))
 check("data older than 2 minutes is stale", true, board.isStale(now: now.addingTimeInterval(121)))
+
+// Fleet workers.
+let stuckOne = w("shop worker 1")
+check("fleet: a working worker is a row, with its issue and task", "#217 · Retry a failed payout webhook", stuckOne.line)
+check("fleet: a worker that picks has no row", false, board.workers.contains { $0.name == "shop worker 2" })
+check("fleet: Jig's stuck is stalled, and red at any heartbeat", [true, true], [stuckOne.stalled, stuckOne.pulse(at: now) == .stalled])
+check("fleet: its last move in plain words", "running a command", stuckOne.action)
+check("fleet: the heartbeat is the last move", 14 * 60, Int(now.timeIntervalSince(stuckOne.heartbeat!)))
+check("fleet: the worker knows its run and slot", "shop-20261127-180500 1 mini", "\(stuckOne.fleet!.run) \(stuckOne.fleet!.slot) \(stuckOne.fleet!.host!)")
+check("running: a stuck worker does not run", 3, board.running)
+let fleetFile = StatusFile(updatedAt: now, items: [.init(id: "acme/shop#9", title: "Fix the cart", kind: .task, state: .working, agent: "shop")],
+    agents: [.init(name: "shop", currentItemId: "acme/shop#9", lastHeartbeat: now.addingTimeInterval(-20), activity: "Edit", toolCalls: 40,
+                   fleet: .init(run: "r", slot: 3)),
+             .init(name: "shop worker 3", currentItemId: "session:z", lastHeartbeat: now)],
+    fleets: [.init(run: "r", repo: "shop", host: "mini", workers: [
+        .init(slot: 3, state: "working", issue: 9, since: now.addingTimeInterval(-600), lastMove: "Edit",
+              lastMoveAt: now.addingTimeInterval(-20), stuck: false, log: "/tmp/x.log")])])
+let fleetBoard = Board(fleetFile, now: now)
+check("fleet: its session shows once, as the worker", ["shop worker 3", "shop worker 3 (2)"], fleetBoard.workers.map(\.name).sorted())
+let three = fleetBoard.workers.first { $0.fleet != nil }!
+check("fleet: a name taken by a session gets a number", "shop worker 3 (2)", three.name)
+check("fleet: the strip is kept under its session's name", "shop", three.agent)
+check("fleet: the task comes from its session's issue", "#9 · Fix the cart", three.line)
+check("fleet: a fresh move is not stuck", false, three.stalled)
+check("fleet: an older Jig with no fleets has none", 0, Board(StatusFile(updatedAt: now, items: [], agents: []), now: now).workers.count)
+let oldWorker = StatusFile(updatedAt: now, items: [], agents: [],
+    fleets: [.init(run: "r", repo: "shop", workers: [.init(slot: 1, state: "working", issue: 4, since: now.addingTimeInterval(-3600))])])
+check("fleet: a worker from an older Jig, with no moves known, is not stalled", false, Board(oldWorker, now: now).workers[0].stalled)
+check("fleet: moved keeps a worker's times", 14 * 60,
+      Int(now.addingTimeInterval(3600).timeIntervalSince(Board(file.moved(to: now.addingTimeInterval(3600)), now: now.addingTimeInterval(3600)).workers[0].heartbeat!)))
+
+// A fleet worker's log window.
+let tmp = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("jig-screen-check-\(getpid())")
+let fleetRoot = tmp.appendingPathComponent("fleet").path
+try FileManager.default.createDirectory(atPath: fleetRoot + "/r", withIntermediateDirectories: true)
+try (1...100).map { "line \($0)" }.joined(separator: "\n").write(toFile: fleetRoot + "/r/worker-1.log", atomically: true, encoding: .utf8)
+try "secret".write(toFile: tmp.path + "/outside.log", atomically: true, encoding: .utf8)
+try FileManager.default.createSymbolicLink(atPath: fleetRoot + "/r/link.log", withDestinationPath: tmp.path + "/outside.log")
+func logged(_ log: String?, _ claude: String? = nil) -> Board.Worker {
+    Board.Worker(name: "w", task: "t", since: nil, stalled: false, heartbeat: nil,
+                 fleet: .init(run: "r", slot: 1, host: "mini", log: log, claudeLog: claude))
+}
+let shownLog = FleetLog.words(for: logged(fleetRoot + "/r/worker-1.log"), root: fleetRoot, lines: 3)
+check("log: the worker's last lines", "── The worker ──\nline 98\nline 99\nline 100", shownLog)
+check("log: a file outside the fleet folder is not read", true,
+      FleetLog.words(for: logged(tmp.path + "/outside.log"), root: fleetRoot).hasPrefix("This worker's log is not on this Mac"))
+check("log: nor a link that leads out of it", nil, FleetLog.readable(fleetRoot + "/r/link.log", root: fleetRoot))
+check("log: nor a path that climbs out of it", nil, FleetLog.readable(fleetRoot + "/r/../../outside.log", root: fleetRoot))
+check("log: nor a file that is no .log", nil, FleetLog.readable(fleetRoot + "/r/worker-1.json", root: fleetRoot))
+check("log: not here, it says where to run jig", "This worker's log is not on this Mac.\n\nRun this on mini:\n    jig fleet log 1 r",
+      FleetLog.words(for: logged(nil), root: fleetRoot))
+try? FileManager.default.removeItem(at: tmp)
 
 let later = now.addingTimeInterval(3600)
 let moved = file.moved(to: later)
@@ -68,13 +121,13 @@ check("pulse: 2 minutes ago is steady", .steady, Board.Pulse(heartbeat: now.addi
 check("pulse: 5 minutes ago is quiet", .quiet, Board.Pulse(heartbeat: now.addingTimeInterval(-300), now: now))
 check("pulse: 11 minutes ago is stalled", .stalled, Board.Pulse(heartbeat: now.addingTimeInterval(-660), now: now))
 check("pulse: no heartbeat is steady", .steady, Board.Pulse(heartbeat: nil, now: now))
-check("pulse: a worker carries its heartbeat", .active, board.workers[3].pulse(at: now))
+check("pulse: a worker carries its heartbeat", .active, w("shop 2").pulse(at: now))
 check("action: a tool's name in plain words", "running a command", Activity.words(for: "Bash"))
 check("action: no tool is thinking", "thinking", Activity.words(for: ""))
 check("action: a browser tool", "using the browser", Activity.words(for: "mcp__claude-in-chrome__navigate"))
 check("action: another connector tool", "using a tool", Activity.words(for: "mcp__github__list_issues"))
 check("action: not known stays nil", true, Activity.words(for: nil) == nil)
-check("action: the sample's worker has one", "editing files", board.workers[3].action)
+check("action: the sample's worker has one", "editing files", w("shop 2").action)
 
 // How the lists share the panel's room.
 func crowd(_ workers: Int, blocked: Int = 0, done: Int = 0) -> Board.Layout {

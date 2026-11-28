@@ -27,7 +27,7 @@ struct SaverRootView: View {
                         StatusPanel(board: store.status.map { Board($0, now: now) },
                                     log: store.log, problem: store.problem, now: now, scale: scale, backed: background.needsBacking,
                                     room: Board.Layout.room(height: geo.size.height, scale: scale),
-                                    desk: store.status?.desk, open: session.open)
+                                    desk: store.status?.desk, open: session.open, showLog: session.showLog)
                             .offset(x: -drift.width, y: -drift.height)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     }
@@ -35,7 +35,9 @@ struct SaverRootView: View {
                     .animation(.easeInOut(duration: 4), value: drift)
                 }
                 if session.pointerShown {
-                    CloseHint(desk: store.status?.desk != nil, scale: scale, backed: background.needsBacking)
+                    CloseHint(desk: store.status?.desk != nil,
+                              fleet: store.status.map { Board($0, now: Date()).workers.contains { $0.fleet != nil } } ?? false,
+                              scale: scale, backed: background.needsBacking)
                         .padding(44 * scale)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                         .transition(.opacity)
@@ -55,12 +57,21 @@ struct SaverRootView: View {
 /// Bottom left, while the pointer shows: how to close the screen, and what a click opens.
 struct CloseHint: View {
     let desk: Bool
+    /// A fleet worker shows: a click on it opens its log.
+    var fleet: Bool = false
     let scale: CGFloat
     let backed: Bool
 
+    static func words(desk: Bool, fleet: Bool) -> String {
+        var parts: [String] = []
+        if desk { parts.append("Click Decisions to open the desk") }
+        if fleet { parts.append(parts.isEmpty ? "Click a fleet worker for its log" : "click a fleet worker for its log") }
+        if parts.isEmpty { return "Click anywhere or press a key to close" }
+        return (parts + ["click anywhere else or press a key to close"]).joined(separator: " · ")
+    }
+
     var body: some View {
-        Text(desk ? "Click Decisions to open the desk · click anywhere else or press a key to close"
-                  : "Click anywhere or press a key to close")
+        Text(CloseHint.words(desk: desk, fleet: fleet))
             .font(.system(size: 15 * scale, weight: .medium))
             .foregroundStyle(Ink.secondary)
             .padding(.horizontal, 14 * scale)

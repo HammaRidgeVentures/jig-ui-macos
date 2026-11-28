@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Combine
+import JigScreenCore
 
 /// What every window of one showing shares.
 final class SaverSession: ObservableObject {
@@ -12,6 +13,8 @@ final class SaverSession: ObservableObject {
     var close: () -> Void = {}
     /// Closes the screen and opens a link in the browser.
     var open: (URL) -> Void = { _ in }
+    /// Closes the screen and shows a fleet worker's log.
+    var showLog: (Board.Worker) -> Void = { _ in }
     init(idleSince: Date) { self.idleSince = idleSince }
 }
 
@@ -62,6 +65,10 @@ final class SaverController {
         session.open = { [weak self] url in
             self?.dismiss()
             NSWorkspace.shared.open(url)
+        }
+        session.showLog = { [weak self] worker in
+            self?.dismiss("a worker's log")
+            LogWindow.show(worker)
         }
         self.session = session
         modifiers = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -175,7 +182,7 @@ final class SaverController {
     }
 
     private func saw(_ event: NSEvent) {
-        // The click on "Preview now" is still in the air for a moment: ignore the first instant.
+        // The click on "Open Jig Screen" is still in the air for a moment: ignore the first instant.
         guard Date().timeIntervalSince(shownAt) > 0.6 else { return }
         if event.type == .flagsChanged {
             // A modifier going down is a key press. One coming up is the hot key being let go.
@@ -193,7 +200,7 @@ final class SaverController {
         dismiss("event \(event.type.rawValue)")
     }
 
-    /// A click on a place that is not a link. The click on "Preview now" can land here too: ignore the first instant.
+    /// A click on a place that is not a link. The click on "Open Jig Screen" can land here too: ignore the first instant.
     private func closeByClick() {
         guard Date().timeIntervalSince(shownAt) > 0.6 else { return }
         dismiss("a click")

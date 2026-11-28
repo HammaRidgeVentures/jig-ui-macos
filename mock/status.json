@@ -11,6 +11,7 @@
     { "id": "acme/site#81", "title": "Speed up the pricing page", "kind": "task", "state": "working", "agent": "site", "startedAt": "2026-11-27T17:52:00Z", "waitingSince": null, "completedAt": null },
     { "id": "session:e5", "title": "Nightly import of supplier feeds", "kind": "task", "state": "working", "agent": "feeds", "startedAt": "2026-11-27T18:20:00Z", "waitingSince": null, "completedAt": null },
     { "id": "session:h8", "title": "Send the weekly report", "kind": "task", "state": "working", "agent": "news", "startedAt": "2026-11-27T18:05:00Z", "waitingSince": null, "completedAt": null },
+    { "id": "acme/shop#217", "title": "Retry a failed payout webhook", "kind": "task", "state": "working", "agent": null, "startedAt": "2026-11-27T18:10:00Z", "waitingSince": null, "completedAt": null },
 
     { "id": "acme/shop#214", "title": "Add a test for the tax rounding", "kind": "task", "state": "queued", "agent": null, "startedAt": null, "waitingSince": null, "completedAt": null },
     { "id": "acme/shop#215", "title": "Rename the order export columns", "kind": "task", "state": "queued", "agent": null, "startedAt": null, "waitingSince": null, "completedAt": null },
@@ -34,5 +35,15 @@
     { "name": "feeds", "currentItemId": "session:e5", "lastHeartbeat": "2026-11-27T18:44:00Z", "activity": "Bash", "toolCalls": 87 },
     { "name": "docs", "currentItemId": "session:c3", "lastHeartbeat": "2026-11-27T18:56:30Z", "activity": "Bash", "toolCalls": 19 },
     { "name": "news", "currentItemId": "session:h8", "lastHeartbeat": null, "activity": null, "toolCalls": 64, "background": true }
+  ],
+  "fleets": [
+    { "run": "shop-20261127-180500", "repo": "shop", "host": "mini", "width": 2, "live": 2, "working": 1, "emptySlots": 1, "stuck": 1,
+      "done": 3, "failed": 0, "stopping": false, "go": true, "area": null,
+      "workers": [
+        { "slot": 1, "state": "working", "issue": 217, "since": "2026-11-27T18:10:00Z", "session": "f1", "lastMove": "Bash",
+          "lastMoveAt": "2026-11-27T18:46:00Z", "stuck": true, "log": null, "claudeLog": null },
+        { "slot": 2, "state": "picking", "issue": null, "since": "2026-11-27T18:59:50Z", "session": null, "lastMove": null,
+          "lastMoveAt": null, "stuck": false, "log": null, "claudeLog": null }
+      ] }
   ]
 }

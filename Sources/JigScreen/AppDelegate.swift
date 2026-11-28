@@ -63,7 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        menu.addItem(action("Preview now", #selector(preview)))
+        menu.addItem(action("Open Jig Screen", #selector(preview)))
         if store.status?.desk != nil { menu.addItem(action("Open Decision Desk", #selector(openDesk))) }
         menu.addItem(.separator())
 

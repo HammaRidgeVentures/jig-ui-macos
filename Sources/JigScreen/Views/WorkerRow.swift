@@ -34,12 +34,19 @@ struct WorkerRow: View {
                         .font(.system(size: size(16), weight: .semibold))
                         .foregroundStyle(pulse == .quiet ? Ink.secondary : Ink.primary)
                         .lineLimit(1)
+                    if worker.fleet != nil, let issue = worker.issue {
+                        Text(issue)
+                            .font(.system(size: size(15), weight: .medium))
+                            .foregroundStyle(Ink.secondary)
+                            .lineLimit(1)
+                    }
                     Spacer(minLength: size(6))
                     time(pulse, points: 15)
                 }
                 HStack(alignment: .center, spacing: size(9)) {
                     ActivityStrip(bars: bars, pulse: pulse, scale: scale, height: 13)
-                    Text(worker.line)
+                    // A fleet worker has no session anyone watches: its last move beats its task's title.
+                    Text(worker.fleet == nil ? worker.line : doing(pulse))
                         .font(.system(size: size(14)))
                         .foregroundStyle(Ink.secondary)
                         .lineLimit(1)
@@ -126,6 +133,10 @@ struct WorkerRow: View {
     /// The words beside the strip: what the agent does now, or how long it has been still.
     private func doing(_ pulse: Board.Pulse) -> String {
         if worker.background { return "background work" }
+        // A fleet worker always shows its last move: no one watches it in a session.
+        if worker.fleet != nil, pulse != .active {
+            return "\(worker.action ?? "no move yet") · \(Elapsed.short(from: worker.heartbeat, to: now))"
+        }
         switch pulse {
         case .active: return worker.action ?? "working"
         // A long gap after a tool call is a long step, or the model at work on its answer.

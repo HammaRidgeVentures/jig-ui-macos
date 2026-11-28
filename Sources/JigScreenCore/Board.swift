@@ -32,6 +32,7 @@ public struct Board: Equatable {
 
     public struct Worker: Equatable, Identifiable {
         public var id: String { name }
+        /// The name on the screen. A fleet worker's is its repo and slot: "shop worker 2".
         public var name: String
         public var task: String
         public var since: Date?
@@ -43,12 +44,53 @@ public struct Board: Equatable {
         public var issue: String?
         /// Its turn ended and work it started still runs. It calls no tool, so it has no heartbeat.
         public var background: Bool = false
+        /// The agent's name in the status file. Its strip of tool calls is kept under it.
+        public var agent: String? = nil
+        /// A fleet worker: which one, and where its logs are. Nil: a session someone started.
+        public var fleet: FleetInfo? = nil
+
+        /// Every field. Public, for the checks.
+        public init(name: String, task: String, since: Date?, stalled: Bool, heartbeat: Date?, action: String? = nil,
+                    issue: String? = nil, background: Bool = false, agent: String? = nil, fleet: Board.FleetInfo? = nil) {
+            self.name = name
+            self.task = task
+            self.since = since
+            self.stalled = stalled
+            self.heartbeat = heartbeat
+            self.action = action
+            self.issue = issue
+            self.background = background
+            self.agent = agent
+            self.fleet = fleet
+        }
 
         /// The task with its issue in front: "#42 · Fix the cart total".
         public var line: String { issue.map { "\($0) · \(task)" } ?? task }
 
-        /// How lively the agent is at `now`. The screen's pulse follows it.
-        public func pulse(at now: Date) -> Pulse { background ? .steady : Pulse(heartbeat: heartbeat, now: now) }
+        /// How lively the agent is at `now`. The screen's pulse follows it. Jig's word "stuck" wins.
+        public func pulse(at now: Date) -> Pulse {
+            if fleet?.stuck == true { return .stalled }
+            return background ? .steady : Pulse(heartbeat: heartbeat, now: now)
+        }
+    }
+
+    /// What the screen knows of a fleet worker beyond a session.
+    public struct FleetInfo: Equatable {
+        public init(run: String, slot: Int, host: String? = nil, stuck: Bool = false, log: String? = nil, claudeLog: String? = nil) {
+            self.run = run
+            self.slot = slot
+            self.host = host
+            self.stuck = stuck
+            self.log = log
+            self.claudeLog = claudeLog
+        }
+        public var run: String
+        public var slot: Int
+        public var host: String?
+        /// Jig says the worker made no move for 10 minutes.
+        public var stuck: Bool
+        public var log: String?
+        public var claudeLog: String?
     }
 
     /// How long ago an agent last called a tool, as four steps.
@@ -124,8 +166,8 @@ public struct Board: Equatable {
         // An agent that waits on the owner is not working: it shows above, not here.
         let waitingAgents = Set(waits.compactMap(\.agent))
         let byID = Dictionary(status.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        workers = status.agents
-            .filter { !waitingAgents.contains($0.name) }
+        let sessions = status.agents
+            .filter { !waitingAgents.contains($0.name) && $0.fleet == nil }
             .map { agent in
                 let item = agent.currentItemId.flatMap { byID[$0] }
                 let background = agent.background ?? false
@@ -133,8 +175,9 @@ public struct Board: Equatable {
                 let stalled = heartbeat.map { now.timeIntervalSince($0) > Board.stallAfter } ?? false
                 return Worker(name: agent.name, task: item?.title ?? "—", since: item?.startedAt, stalled: stalled,
                               heartbeat: heartbeat, action: Activity.words(for: agent.activity),
-                              issue: Board.shortIssue(agent.currentItemId), background: background)
+                              issue: Board.shortIssue(agent.currentItemId), background: background, agent: agent.name)
             }
+        workers = (sessions + Board.fleetWorkers(status, byID: byID, now: now))
             .sorted { a, b in
                 if a.stalled != b.stalled { return a.stalled }
                 return (a.since ?? .distantFuture) < (b.since ?? .distantFuture)
@@ -151,6 +194,42 @@ public struct Board: Equatable {
         queued = status.items.filter { $0.state == .queued }.count
         failed = status.items.filter { $0.state == .failed }.count
         updatedAt = status.updatedAt
+    }
+
+    /// The fleet workers at work, as rows under "Working". A worker that picks or waits has no issue: it shows no row.
+    /// Its session's agent, when the status has one, gives the task and the strip of tool calls.
+    static func fleetWorkers(_ status: StatusFile, byID: [String: StatusFile.Item], now: Date) -> [Worker] {
+        var rows: [Worker] = []
+        var names = Set(status.agents.map(\.name))
+        for fleet in status.fleets ?? [] {
+            for worker in fleet.workers where worker.state == "working" {
+                let agent = status.agents.first { $0.fleet == StatusFile.FleetRef(run: fleet.run, slot: worker.slot) }
+                let issueID = agent?.currentItemId.flatMap { Board.shortIssue($0) != nil ? $0 : nil }
+                    ?? worker.issue.flatMap { number in
+                        status.items.first { $0.state == .working && $0.id.hasSuffix("/\(fleet.repo ?? "")#\(number)") }?.id
+                    }
+                let short = issueID.flatMap(Board.shortIssue) ?? worker.issue.map { "#\($0)" }
+                // Two runs of one repo: "shop worker 1", then "shop worker 1 (2)".
+                var name = "\(fleet.repo ?? "fleet") worker \(worker.slot)"
+                if names.contains(name) {
+                    var n = 2
+                    while names.contains("\(name) (\(n))") { n += 1 }
+                    name = "\(name) (\(n))"
+                }
+                names.insert(name)
+                let heartbeat = worker.lastMoveAt ?? agent?.lastHeartbeat
+                let stuck = worker.stuck ?? false
+                let stalled = stuck || (heartbeat.map { now.timeIntervalSince($0) > Board.stallAfter } ?? false)
+                let move = worker.lastMove ?? (worker.lastMoveAt == nil ? agent?.activity : nil)
+                rows.append(Worker(name: name, task: issueID.flatMap { byID[$0]?.title } ?? (fleet.repo ?? "An issue"),
+                                   since: worker.since, stalled: stalled, heartbeat: heartbeat,
+                                   action: Activity.words(for: move) ?? "starting", issue: short,
+                                   agent: agent?.name ?? name,
+                                   fleet: FleetInfo(run: fleet.run, slot: worker.slot, host: fleet.host, stuck: stuck,
+                                                    log: worker.log, claudeLog: worker.claudeLog)))
+            }
+        }
+        return rows
     }
 
     /// How much room one agent gets under "Working". More agents, less room each.
@@ -356,3 +435,4 @@ public struct ActivityLog: Equatable {
         }
     }
 }
+

@@ -15,6 +15,8 @@ struct StatusPanel: View {
     /// The Decision Desk's link. "Decisions" opens it on a click. Nil: no desk, no link.
     var desk: URL? = nil
     var open: (URL) -> Void = { _ in }
+    /// A click on a fleet worker shows its log. Nil: a row is no link.
+    var showLog: ((Board.Worker) -> Void)? = nil
 
     private func size(_ points: CGFloat) -> CGFloat { points * scale }
 
@@ -139,16 +141,27 @@ struct StatusPanel: View {
                 let columns = [GridItem(.flexible(), spacing: size(16), alignment: .leading),
                                GridItem(.flexible(), alignment: .leading)]
                 LazyVGrid(columns: columns, alignment: .leading, spacing: size(11)) {
-                    ForEach(shown) { worker in
-                        WorkerRow(worker: worker, bars: log.bars(for: worker.name, at: now), now: now, scale: scale, density: density)
-                    }
+                    ForEach(shown) { worker in row(worker, density) }
                 }
             } else {
-                ForEach(shown) { worker in
-                    WorkerRow(worker: worker, bars: log.bars(for: worker.name, at: now), now: now, scale: scale, density: density)
-                }
+                ForEach(shown) { worker in row(worker, density) }
             }
             if board.workers.count > shown.count { more(board.workers.count - shown.count) }
+        }
+    }
+
+    /// One agent's row. A fleet worker's row is a link to its log.
+    @ViewBuilder
+    private func row(_ worker: Board.Worker, _ density: Board.Density) -> some View {
+        let view = WorkerRow(worker: worker, bars: log.bars(for: worker.agent ?? worker.name, at: now), now: now,
+                             scale: scale, density: density)
+        if worker.fleet != nil, let showLog {
+            view
+                .contentShape(Rectangle())
+                .onTapGesture { showLog(worker) }
+                .onHover { inside in inside ? NSCursor.pointingHand.push() : NSCursor.pop() }
+        } else {
+            view
         }
     }
 
