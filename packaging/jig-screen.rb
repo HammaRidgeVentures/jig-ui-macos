@@ -7,8 +7,8 @@
 class JigScreen < Formula
   desc "Status screen for Jig agents when your Mac is idle"
   homepage "https://github.com/HammaRidgeVentures/jig-ui-macos"
-  url "https://github.com/HammaRidgeVentures/jig-ui-macos/archive/refs/tags/v0.9.0.tar.gz"
-  sha256 "288c42a5d9e4419af765230b93be1a210af704994bdf1a0550870e804ac9c2f7"
+  url "https://github.com/HammaRidgeVentures/jig-ui-macos/archive/refs/tags/v0.10.0.tar.gz"
+  sha256 "0a9df1e009f505e6abcfcab667d03189dd7d6ba65af43af36ab08b6e9d328824"
   license "MIT"
 
   depends_on macos: :ventura
