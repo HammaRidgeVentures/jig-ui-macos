@@ -20,6 +20,8 @@ check("blocked: the sessions that wait, longest wait first", ["session:a1", "ses
 check("blocked: a kind comes through", .approval, board.blocked[0].kind)
 check("blocked: the session's name and its issue", "shop · #210", board.blocked[0].origin)
 check("blocked: a session with no issue has its name only", "docs", board.blocked[1].origin)
+let second = StatusFile(updatedAt: now, items: [.init(id: "session:x", title: "?", kind: .question, state: .waitingUser, agent: "shop 2", issue: "acme/shop#7")], agents: [])
+check("blocked: a second session of a project shows the project, with no number", "shop · #7", Board(second, now: now).blocked[0].origin)
 check("decisions: the issues that wait, outside every session", 2, board.decisions)
 check("waiting: the blocked sessions and the decisions", 4, board.waitingCount)
 check("off the Desk: a decision with no card yet", 1, board.offDesk)
@@ -38,6 +40,20 @@ check("working: a session with no issue shows its title", "Nightly import of sup
 check("working: a session whose turn ended works in the background", [false, false, false, true, false], board.workers.map(\.background))
 check("working: background work is never stalled", .steady, w("news").pulse(at: now.addingTimeInterval(3600)))
 check("running: the agents at work that are not stalled", 3, board.running)
+
+// A project's name shows once, with its agents under it.
+check("project: a session's name without its number", ["shop", "shop", "shop 2b", "my shop", "7"],
+      ["shop", "shop 12", "shop 2b", "my shop", "7"].map(Board.project(of:)))
+check("project: a session and a fleet worker of one repo share a project", ["shop", "shop"], [w("shop 2").project, w("shop worker 1").project])
+check("groups: one for each project, where its first agent stands", ["shop", "feeds", "site", "news"], board.groups.map(\.project))
+check("groups: a project's agents keep their order", ["shop worker 1", "shop 2"], board.groups[0].workers.map(\.name))
+check("groups: the first three agents, by project", [["shop worker 1", "shop 2"], ["feeds"]],
+      board.groups(showing: 3, density: .full).map { $0.workers.map(\.name) })
+check("groups: the sample's one project of two stands first at any size", ["shop", "feeds", "site", "news"],
+      board.groups(showing: 5, density: .compact).map(\.project))
+let late = StatusFile(updatedAt: now, items: file.items, agents: file.agents + [.init(name: "news 2", lastHeartbeat: now)], fleets: nil)
+check("groups: at the smallest size the projects of two or more come first", ["news", "feeds", "site", "shop"],
+      Board(late, now: now).groups(showing: 9, density: .compact).map(\.project))
 check("done: the sessions that wait to be archived", ["session:g7"], board.finished.map(\.id))
 check("footer: to do", 5, board.queued)
 check("footer: shipped counts the issues closed today, not the sessions", 4, board.shipped)
@@ -130,8 +146,9 @@ check("action: not known stays nil", true, Activity.words(for: nil) == nil)
 check("action: the sample's worker has one", "editing files", w("shop 2").action)
 
 // How the lists share the panel's room.
-func crowd(_ workers: Int, blocked: Int = 0, done: Int = 0) -> Board.Layout {
-    let agents = (0..<workers).map { StatusFile.Agent(name: "a\($0)", lastHeartbeat: now) }
+/// `together`: the agents are sessions of one project. Without it, each is a project of its own.
+func crowd(_ workers: Int, blocked: Int = 0, done: Int = 0, together: Bool = false) -> Board.Layout {
+    let agents = (0..<workers).map { StatusFile.Agent(name: together ? "a \($0 + 2)" : "a\($0)", lastHeartbeat: now) }
     let waits = (0..<blocked).map { StatusFile.Item(id: "session:w\($0)", title: "?", kind: .question, state: .waitingUser) }
     let ended = (0..<done).map { StatusFile.Item(id: "session:d\($0)", title: "t", kind: .task, state: .done, completedAt: now) }
     return Board(StatusFile(updatedAt: now, items: waits + ended, agents: agents), now: now).layout()
@@ -152,6 +169,9 @@ check("layout: in a grid there is room for done again", layout(3, .compact, 9, 2
 check("layout: sixteen agents fit the grid when nothing is blocked", layout(0, .compact, 16, 2), crowd(16, done: 2))
 check("layout: more agents than the room holds are cut, and done gives way", layout(3, .compact, 14, 0), crowd(20, blocked: 4, done: 2))
 check("layout: compact shows up to sixteen", 16, Board.Density.compact.limit)
+check("layout: four agents of one project keep full rows beside three blocked and one done", layout(3, .full, 4, 1), crowd(4, blocked: 3, done: 1, together: true))
+check("layout: eight of one project keep the done list beside three blocked", layout(3, .medium, 8, 1), crowd(8, blocked: 3, done: 2, together: true))
+check("layout: more of one project than the room holds are cut", layout(3, .compact, 10, 0), crowd(14, blocked: 4, together: true))
 check("layout: the room on a display 900 points high", 647, Int(Board.Layout.room(height: 900, scale: 900.0 / 980)))
 let eight = Board(StatusFile(updatedAt: now, items: (0..<2).map { .init(id: "session:w\($0)", title: "?", kind: .question, state: .waitingUser) },
                              agents: (0..<8).map { .init(name: "a\($0)", lastHeartbeat: now) }), now: now)

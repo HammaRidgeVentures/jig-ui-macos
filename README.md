@@ -6,7 +6,7 @@ from across the room which sessions are blocked on you, which work, and which ar
 
 ![The screen, from the sample data](docs/screen.png)
 
-With 12 agents at work, the rows become a grid:
+With 12 agents at work, a project with one agent becomes a cell in a grid:
 
 ![The panel with 12 agents](docs/panel-12.png)
 
@@ -102,19 +102,20 @@ The app reads the status once a minute for the icon, also while the screen is aw
   - **Working** (blue): a session that is busy, or whose background work still runs (🔵).
   - **Done** (green): a session that is done and waits for you to archive it (🟢).
   - A count of zero is gray. So color on the panel always means something is there.
-- **Blocked on you.** The three sessions that have waited longest: what each one asks, its name,
+- **Blocked on you.** The three sessions that have waited longest: what each one asks, its project,
   its issue, and how long. With a photo background, the photos turn gray while anything waits on
   you, so the panel's colors stand out.
-- **Working.** One row for each agent: its name, its task, and how long. A task on an issue starts
-  with the issue's number. Each row is live:
+- **Working.** A project's name shows once. Under it is one row for each agent at work there: its
+  task, and how long. A task on an issue starts with the issue's number. Each row is live:
   - **A pulse.** It pings about once a second when the agent called a tool in the last 30 seconds.
     It breathes slowly for up to 3 minutes (the agent thinks, or one long step runs). It sits
     still when the agent is quiet, and turns into a red ring when it is **stalled** (10 minutes).
   - **A strip of 12 bars.** The agent's tool calls in each of the last 12 minutes, newest on the right.
   - **What it does now:** "running a command", "editing files", "thinking", "background work".
   - The heading has the tool calls a minute across every agent.
-- **Fleet workers** show under **Working** too, as "shop worker 2": Jig's background workers
-  (`jig fleet`), which no session list shows. Each row has the worker's issue and its **last move**:
+- **Fleet workers** show under **Working** too, under their repo's name: Jig's background workers
+  (`jig fleet`), which no session list shows. A two-line row says **FLEET** beside the time.
+  Each row has the worker's issue and its **last move**:
   the tool its Claude session called last, and how long ago. A worker with no move for 10 minutes
   is **stalled**, in red. A worker that is picking or waiting for an issue has no row.
   Click a worker to see its log: the worker's own, then its Claude session's. The window reads
@@ -126,9 +127,10 @@ The app reads the status once a minute for the icon, also while the screen is aw
   "N not on the Desk yet" counts the decisions with no Desk card yet (Jig's hourly sync adds them).
   Then the age of the data, and a count of failed items when there is one.
 - **Room for it all.** The lists share the panel's height. The blocked list comes first:
-  - An agent's row gets smaller as more agents work: three lines each (up to 5 agents), then two
-    lines each (up to 8), then a grid of two columns. The grid shows 16.
-  - The done list gives way before the agents' rows go to a grid. Its count stays on top.
+  - An agent's row gets smaller as more agents work: two lines each (up to 5 agents), then one
+    line each (up to 8). With more, a project with one agent becomes a cell in a grid of two
+    columns, with no name above it. The panel shows 16 agents.
+  - The done list gives way before the agents go to a grid. Its count stays on top.
 - The blocked count breathes slowly while it is above zero. With **Reduce motion** on in macOS,
   nothing on the screen moves.
 - The panel dims when the data is more than 2 minutes old.
@@ -202,6 +204,8 @@ Anything can write this file. Jig writes it with `jig status --json`. The sample
   - A session's `waiting_user` item shows under **Blocked on you**. An issue's counts in **Decisions**.
   - A session's `done` item shows under **Done**. An issue's counts in **Shipped today**.
 - An agent whose name is on a `waiting_user` item shows under **Blocked on you**, not under **Working**.
+- An agent's project is its `name` without a number at its end: "shop" and "shop 2" are both in "shop".
+  A fleet worker's project is its run's `repo`.
 - `issue` is optional: the issue a session works on (`"acme/shop#208"`). The panel shows its number.
 - `background` is optional. `true` means the session's turn ended and work it started still runs.
 - `onDesk` is optional: on a waiting issue, `false` means it has no Decision Desk card yet.

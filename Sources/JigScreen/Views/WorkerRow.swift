@@ -1,8 +1,8 @@
 import SwiftUI
 import JigScreenCore
 
-/// One agent under "Working": a live pulse, its name and time, and a strip of its last 12 minutes.
-/// It has three sizes. With few agents a row has room for the task and what the agent does now.
+/// One agent under "Working", below its project's name: a live pulse, its task and time, and a strip
+/// of its last minutes. It has three sizes. With few agents a row has room for what the agent does now.
 /// With many, a row shrinks to what you can read from far off: is it alive, and for how long.
 struct WorkerRow: View {
     let worker: Board.Worker
@@ -22,46 +22,66 @@ struct WorkerRow: View {
         }
     }
 
-    /// Two lines: name and time, then the strip and the task.
-    private var medium: some View {
+    /// Two lines: the task and the time, then the strip and what the agent does now.
+    private var full: some View {
         let pulse = worker.pulse(at: now)
         return HStack(alignment: .top, spacing: size(8)) {
             PulseOrb(pulse: pulse, scale: scale * 0.86, offset: PulseOrb.offset(for: worker.name))
                 .padding(.top, size(-1))
             VStack(alignment: .leading, spacing: size(3)) {
                 HStack(alignment: .firstTextBaseline, spacing: size(8)) {
-                    Text(worker.name)
-                        .font(.system(size: size(16), weight: .semibold))
+                    Text(worker.line)
+                        .font(.system(size: size(16), weight: .medium))
                         .foregroundStyle(pulse == .quiet ? Ink.secondary : Ink.primary)
                         .lineLimit(1)
-                    if worker.fleet != nil, let issue = worker.issue {
-                        Text(issue)
-                            .font(.system(size: size(15), weight: .medium))
-                            .foregroundStyle(Ink.secondary)
-                            .lineLimit(1)
+                        .layoutPriority(1)
+                    Spacer(minLength: 0)
+                    if worker.fleet != nil {
+                        // A fleet worker's row is a link to its log: the word says which rows are.
+                        Text("FLEET")
+                            .font(.system(size: size(11), weight: .bold))
+                            .tracking(size(0.8))
+                            .foregroundStyle(Ink.label)
+                            .fixedSize()
                     }
-                    Spacer(minLength: size(6))
                     time(pulse, points: 15)
                 }
                 HStack(alignment: .center, spacing: size(9)) {
                     ActivityStrip(bars: bars, pulse: pulse, scale: scale, height: 13)
-                    // A fleet worker has no session anyone watches: its last move beats its task's title.
-                    Text(worker.fleet == nil ? worker.line : doing(pulse))
+                    Text(doing(pulse))
                         .font(.system(size: size(14)))
-                        .foregroundStyle(Ink.secondary)
+                        .monospacedDigit()
+                        .foregroundStyle(Ink.label)
                         .lineLimit(1)
                 }
             }
         }
     }
 
-    /// A cell for the two-column grid: the pulse, the name, the time, and the strip under the name.
+    /// One line: the pulse, the task, the last 6 minutes of the strip, and the time.
+    private var medium: some View {
+        let pulse = worker.pulse(at: now)
+        return HStack(alignment: .center, spacing: size(7)) {
+            PulseOrb(pulse: pulse, scale: scale * 0.74, offset: PulseOrb.offset(for: worker.name))
+            Text(worker.line)
+                .font(.system(size: size(15), weight: .medium))
+                .foregroundStyle(pulse == .quiet ? Ink.secondary : Ink.primary)
+                .lineLimit(1)
+                .layoutPriority(1)
+            Spacer(minLength: 0)
+            ActivityStrip(bars: Array(bars.suffix(6)), pulse: pulse, scale: scale, height: 12)
+            time(pulse, points: 14)
+        }
+    }
+
+    /// A cell for the two-column grid, for the only agent of its project: the pulse, the project,
+    /// the time, and the strip under it.
     private var compact: some View {
         let pulse = worker.pulse(at: now)
         return VStack(alignment: .leading, spacing: size(2)) {
             HStack(alignment: .center, spacing: size(5)) {
                 PulseOrb(pulse: pulse, scale: scale * 0.74, offset: PulseOrb.offset(for: worker.name))
-                Text(worker.name)
+                Text(worker.project)
                     .font(.system(size: size(15), weight: .semibold))
                     .foregroundStyle(pulse == .quiet ? Ink.secondary : Ink.primary)
                     .lineLimit(1)
@@ -74,7 +94,7 @@ struct WorkerRow: View {
         }
     }
 
-    /// The time at the right of a small row. A stalled agent says so, in red, in its place.
+    /// The time at the right of a row. A stalled agent says so, in red, in its place.
     @ViewBuilder
     private func time(_ pulse: Board.Pulse, points: CGFloat) -> some View {
         if pulse == .stalled {
@@ -88,45 +108,6 @@ struct WorkerRow: View {
                 .monospacedDigit()
                 .foregroundStyle(Ink.secondary)
                 .fixedSize()
-        }
-    }
-
-    private var full: some View {
-        let pulse = worker.pulse(at: now)
-        return HStack(alignment: .top, spacing: size(10)) {
-            PulseOrb(pulse: pulse, scale: scale, offset: PulseOrb.offset(for: worker.name))
-                .padding(.top, size(-1))
-            VStack(alignment: .leading, spacing: size(2)) {
-                HStack(alignment: .firstTextBaseline, spacing: size(8)) {
-                    Text(worker.name)
-                        .font(.system(size: size(17), weight: .semibold))
-                        .foregroundStyle(pulse == .quiet ? Ink.secondary : Ink.primary)
-                        .lineLimit(1)
-                    Spacer(minLength: size(6))
-                    if pulse == .stalled {
-                        Text("stalled")
-                            .font(.system(size: size(15), weight: .heavy))
-                            .foregroundStyle(Ink.stalled)
-                    }
-                    Text(Elapsed.short(from: worker.since, to: now))
-                        .font(.system(size: size(16), weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(Ink.secondary)
-                }
-                Text(worker.line)
-                    .font(.system(size: size(15)))
-                    .foregroundStyle(Ink.secondary)
-                    .lineLimit(1)
-                HStack(alignment: .center, spacing: size(9)) {
-                    ActivityStrip(bars: bars, pulse: pulse, scale: scale)
-                    Text(doing(pulse))
-                        .font(.system(size: size(14), weight: .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(Ink.label)
-                        .lineLimit(1)
-                }
-                .padding(.top, size(3))
-            }
         }
     }
 

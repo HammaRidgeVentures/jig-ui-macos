@@ -117,9 +117,10 @@ struct StatusPanel: View {
 
     @ViewBuilder
     private func working(_ board: Board, layout: Board.Layout) -> some View {
-        // More agents, less room each: full rows, then two-line rows, then a grid of cells.
+        // More agents, less room each: two-line rows, then one-line rows, then a grid for the projects of one.
         let density = layout.density
-        let shown = Array(board.workers.prefix(layout.workers))
+        let groups = board.groups(showing: layout.workers, density: density)
+        let shown = groups.reduce(0) { $0 + $1.workers.count }
         let rate = log.rate(at: now)
         VStack(alignment: .leading, spacing: size(density == .full ? 12 : 10)) {
             HStack(alignment: .firstTextBaseline) {
@@ -138,15 +139,35 @@ struct StatusPanel: View {
                     .foregroundStyle(Ink.secondary)
             }
             if density == .compact {
-                let columns = [GridItem(.flexible(), spacing: size(16), alignment: .leading),
-                               GridItem(.flexible(), alignment: .leading)]
-                LazyVGrid(columns: columns, alignment: .leading, spacing: size(11)) {
-                    ForEach(shown) { worker in row(worker, density) }
+                // A project of one gets no name above it: those agents share one grid.
+                ForEach(groups.filter { $0.workers.count > 1 }) { group in named(group, .medium) }
+                let alone = groups.filter { $0.workers.count == 1 }.flatMap(\.workers)
+                if !alone.isEmpty {
+                    let columns = [GridItem(.flexible(), spacing: size(16), alignment: .leading),
+                                   GridItem(.flexible(), alignment: .leading)]
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: size(11)) {
+                        ForEach(alone) { worker in row(worker, .compact) }
+                    }
                 }
             } else {
-                ForEach(shown) { worker in row(worker, density) }
+                ForEach(groups) { group in named(group, density) }
             }
-            if board.workers.count > shown.count { more(board.workers.count - shown.count) }
+            if board.workers.count > shown { more(board.workers.count - shown) }
+        }
+    }
+
+    /// A project's name, once, with a row for each of its agents under it.
+    private func named(_ group: Board.Group, _ density: Board.Density) -> some View {
+        VStack(alignment: .leading, spacing: size(density == .full ? 9 : 7)) {
+            // The name sits close to its first agent, so a project of one is no taller than a row with a name in it.
+            VStack(alignment: .leading, spacing: size(density == .full ? 4 : 3)) {
+                Text(group.project)
+                    .font(.system(size: size(16), weight: .bold))
+                    .foregroundStyle(Ink.primary)
+                    .lineLimit(1)
+                if let first = group.workers.first { row(first, density) }
+            }
+            ForEach(Array(group.workers.dropFirst())) { worker in row(worker, density) }
         }
     }
 

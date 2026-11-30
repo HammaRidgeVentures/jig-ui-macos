@@ -18,8 +18,8 @@ public struct Board: Equatable {
         /// The issue the session works on, short: "#42". Nil: none.
         public var issue: String?
 
-        /// The small line under the title: "shop · #42".
-        public var origin: String { [agent, issue].compactMap { $0 }.joined(separator: " · ") }
+        /// The small line under the title: its project and its issue, "shop · #42".
+        public var origin: String { [agent.map(Board.project(of:)), issue].compactMap { $0 }.joined(separator: " · ") }
     }
 
     /// A session that is done and waits to be archived.
@@ -32,8 +32,11 @@ public struct Board: Equatable {
 
     public struct Worker: Equatable, Identifiable {
         public var id: String { name }
-        /// The name on the screen. A fleet worker's is its repo and slot: "shop worker 2".
+        /// Its own name: a session's is its repo, with a number from the second one on ("shop 2").
+        /// A fleet worker's is its repo and slot: "shop worker 2". The screen shows the project, not this.
         public var name: String
+        /// The project it works in: "shop". The screen names it once, with its agents under it.
+        public var project: String
         public var task: String
         public var since: Date?
         public var stalled: Bool
@@ -51,8 +54,10 @@ public struct Board: Equatable {
 
         /// Every field. Public, for the checks.
         public init(name: String, task: String, since: Date?, stalled: Bool, heartbeat: Date?, action: String? = nil,
-                    issue: String? = nil, background: Bool = false, agent: String? = nil, fleet: Board.FleetInfo? = nil) {
+                    issue: String? = nil, background: Bool = false, agent: String? = nil, fleet: Board.FleetInfo? = nil,
+                    project: String? = nil) {
             self.name = name
+            self.project = project ?? Board.project(of: name)
             self.task = task
             self.since = since
             self.stalled = stalled
@@ -72,6 +77,13 @@ public struct Board: Equatable {
             if fleet?.stuck == true { return .stalled }
             return background ? .steady : Pulse(heartbeat: heartbeat, now: now)
         }
+    }
+
+    /// One project under "Working", and the agents at work in it.
+    public struct Group: Equatable, Identifiable {
+        public var id: String { project }
+        public var project: String
+        public var workers: [Worker]
     }
 
     /// What the screen knows of a fleet worker beyond a session.
@@ -143,6 +155,15 @@ public struct Board: Equatable {
         guard let id, !id.hasPrefix("session:"), let hash = id.lastIndex(of: "#"),
               !id[id.index(after: hash)...].isEmpty, id[id.index(after: hash)...].allSatisfy(\.isNumber) else { return nil }
         return String(id[hash...])
+    }
+
+    /// A session's project: its name without the number Jig gives the second session of one repo.
+    /// "shop 2" → "shop".
+    public static func project(of name: String) -> String {
+        guard let space = name.lastIndex(of: " "), space != name.startIndex else { return name }
+        let number = name[name.index(after: space)...]
+        guard !number.isEmpty, number.allSatisfy({ $0.isASCII && $0.isNumber }) else { return name }
+        return String(name[..<space])
     }
 
     /// An item that is a session, not an issue: Jig gives it the id "session:<id>", and only a
@@ -226,19 +247,50 @@ public struct Board: Equatable {
                                    action: Activity.words(for: move) ?? "starting", issue: short,
                                    agent: agent?.name ?? name,
                                    fleet: FleetInfo(run: fleet.run, slot: worker.slot, host: fleet.host, stuck: stuck,
-                                                    log: worker.log, claudeLog: worker.claudeLog)))
+                                                    log: worker.log, claudeLog: worker.claudeLog),
+                                   project: fleet.repo ?? "fleet"))
             }
         }
         return rows
     }
 
+    /// The agents at work, by project. A project stands where its first agent does, so one with a
+    /// stalled agent comes first.
+    public var groups: [Group] {
+        var groups: [Group] = []
+        for worker in workers {
+            if let index = groups.firstIndex(where: { $0.project == worker.project }) {
+                groups[index].workers.append(worker)
+            } else {
+                groups.append(Group(project: worker.project, workers: [worker]))
+            }
+        }
+        return groups
+    }
+
+    /// The first `count` agents in the order the panel draws them, by project.
+    /// At the smallest size, the projects with two agents or more come first. The rest share one grid, with no name above it.
+    public func groups(showing count: Int, density: Density) -> [Group] {
+        var all = groups
+        if density == .compact { all = all.filter { $0.workers.count > 1 } + all.filter { $0.workers.count == 1 } }
+        var left = count
+        var shown: [Group] = []
+        for group in all where left > 0 {
+            shown.append(Group(project: group.project, workers: Array(group.workers.prefix(left))))
+            left -= min(left, group.workers.count)
+        }
+        return shown
+    }
+
     /// How much room one agent gets under "Working". More agents, less room each.
+    /// At every size a project's name shows once, with its agents under it.
     public enum Density: Equatable {
-        /// Three lines: name and time, the task, the strip and what the agent does now.
+        /// Two lines: the task and the time, then the strip and what the agent does now.
         case full
-        /// Two lines: name and time, then the strip and the task.
+        /// One line: the task, a short strip and the time.
         case medium
-        /// A cell in a two-column grid: the pulse, the name, the time, and the strip.
+        /// A project with one agent is a cell in a two-column grid: the pulse, the project, the time, and the strip.
+        /// A project with more keeps its name, and one line for each agent.
         case compact
 
         /// The most agents the panel shows at this density. The rest are a "+ N more" line.
@@ -250,12 +302,17 @@ public struct Board: Equatable {
             }
         }
 
-        /// The height of `count` agents at this density, in points before scaling.
-        func height(of count: Int) -> Double {
+        /// The height of projects with this many agents each at this density, in points before scaling.
+        func height(of sizes: [Int]) -> Double {
+            let count = sizes.reduce(0, +)
             switch self {
-            case .full: return Double(count) * Layout.fullRow
-            case .medium: return Double(count) * Layout.mediumRow
-            case .compact: return Double((count + 1) / 2) * Layout.gridRow
+            case .full: return Double(sizes.count) * Layout.project + Double(count) * Layout.fullRow
+            case .medium: return Double(sizes.count) * Layout.smallProject + Double(count) * Layout.mediumRow
+            case .compact:
+                // A project of one has no name above it: they share one grid.
+                let named = sizes.filter { $0 > 1 }
+                return Double(named.count) * Layout.smallProject + Double(named.reduce(0, +)) * Layout.mediumRow
+                    + Double((sizes.count - named.count + 1) / 2) * Layout.gridRow
             }
         }
     }
@@ -289,8 +346,11 @@ public struct Board: Equatable {
         static let blockedHeading = 41.0
         /// A blocked row at its tallest: a title of two lines, then the session's name.
         static let blockedRow = 68.0
-        static let fullRow = 74.0
-        static let mediumRow = 50.0
+        /// A project's name above its agents, over two-line rows and over one-line rows.
+        static let project = 26.2
+        static let smallProject = 25.6
+        static let fullRow = 48.0
+        static let mediumRow = 24.5
         static let gridRow = 41.0
         static let finishedRow = 29.0
         static let moreLine = 24.0
@@ -305,10 +365,11 @@ public struct Board: Equatable {
         }
         room -= Layout.heading  // "Working" always shows, with a line when nobody works.
 
+        let sizes = groups.map(\.workers.count)
         // Do these agents fit at this density, beside `rows` done rows?
         func fits(_ density: Density, _ rows: Int) -> Bool {
             guard workers.count <= density.limit else { return false }
-            var left = room - density.height(of: workers.count)
+            var left = room - density.height(of: sizes)
             if rows > 0 {
                 left -= Layout.heading + Double(rows) * Layout.finishedRow
                 if finished.count > rows { left -= Layout.moreLine }
@@ -324,9 +385,25 @@ public struct Board: Equatable {
             return Layout(blocked: shownBlocked, density: density, workers: workers.count, finished: rows)
         }
         // Too many agents for the room: a grid of what fits, and a "+ N more" line.
-        let rows = max(1, Int((room - Layout.moreLine) / Layout.gridRow))
+        let fit = max(2, Board.gridFit(sizes, room: room - Layout.moreLine))
         return Layout(blocked: shownBlocked, density: .compact,
-                      workers: min(workers.count, rows * 2, Density.compact.limit), finished: 0)
+                      workers: min(workers.count, fit, Density.compact.limit), finished: 0)
+    }
+
+    /// How many agents the smallest size shows in `room`. It fills in the order the panel draws:
+    /// the projects with two agents or more, each under its name, then the rest in one grid.
+    static func gridFit(_ sizes: [Int], room: Double) -> Int {
+        var left = room
+        var shown = 0
+        for size in sizes where size > 1 {
+            left -= Layout.smallProject
+            let rows = min(size, max(0, Int(left / Layout.mediumRow)))
+            shown += rows
+            left -= Double(rows) * Layout.mediumRow
+            if rows < size { return shown }
+        }
+        let alone = sizes.filter { $0 == 1 }.count
+        return shown + min(alone, max(0, Int(left / Layout.gridRow)) * 2)
     }
 
     /// Agents at work whose heartbeat is fresh.
