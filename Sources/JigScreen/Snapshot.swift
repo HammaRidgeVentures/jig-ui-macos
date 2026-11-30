@@ -48,6 +48,8 @@ enum Snapshot {
         let root = SaverRootView(screenIndex: 0)
             .environmentObject(store)
             .environmentObject(SaverSession(idleSince: Date().addingTimeInterval(-300)))
+            // A fixed value, so the picture is the same on every run.
+            .environmentObject(CPUMeter(fixed: 0.38))
             .environmentObject(settings)
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []

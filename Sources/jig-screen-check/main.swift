@@ -182,6 +182,18 @@ check("log: with no count, each new heartbeat is one", 8, log.bars(for: "a", at:
 log.record(StatusFile(updatedAt: now, items: [], agents: []), at: t0.addingTimeInterval(110))
 check("log: an agent that is gone is forgotten", 0, log.bars(for: "a", at: t0.addingTimeInterval(110)).reduce(0, +))
 
+// The processor line.
+func ticks(_ user: UInt32, _ system: UInt32, _ idle: UInt32, _ nice: UInt32 = 0) -> CPULoad.Ticks {
+    .init(user: user, system: system, idle: idle, nice: nice)
+}
+check("cpu: busy ticks over all ticks", 0.25, CPULoad.share(from: ticks(100, 50, 1000), to: ticks(115, 55, 1060)) ?? -1)
+check("cpu: nice ticks are busy", 0.5, CPULoad.share(from: ticks(0, 0, 0), to: ticks(10, 10, 40, 20)) ?? -1)
+check("cpu: an idle Mac is zero", 0.0, CPULoad.share(from: ticks(5, 5, 5), to: ticks(5, 5, 105)) ?? -1)
+check("cpu: every core full is one", 1.0, CPULoad.share(from: ticks(5, 5, 5), to: ticks(55, 55, 5)) ?? -1)
+check("cpu: no tick passed, no answer", true, CPULoad.share(from: ticks(5, 5, 5), to: ticks(5, 5, 5)) == nil)
+check("cpu: a counter that started over still counts", 0.5,
+      CPULoad.share(from: ticks(UInt32.max - 4, 0, 0), to: ticks(5, 0, 10)) ?? -1)
+
 let odd = #"{"updatedAt":"2026-11-27T19:00:00.250Z","items":[{"id":"x","title":"t","kind":"vote","state":"paused"}],"agents":[{"name":"a"}]}"#
 let oddFile = try StatusFile.decode(Data(odd.utf8))
 check("a time with fractions reads", true, oddFile.updatedAt > Date(timeIntervalSince1970: 0))

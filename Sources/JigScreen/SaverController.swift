@@ -37,6 +37,7 @@ final class SaverWindow: NSPanel {
 /// A mouse move only shows the pointer, so the owner can click a link on the screen.
 final class SaverController {
     private let store: StatusStore
+    private let meter = CPUMeter()
     private var windows: [SaverWindow] = []
     private var monitors: [Any] = []
     private var pollTimer: Timer?
@@ -73,6 +74,7 @@ final class SaverController {
         self.session = session
         modifiers = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
         store.startPolling(showing: true)
+        meter.start()
 
         for (index, screen) in NSScreen.screens.enumerated() {
             let window = SaverWindow(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
@@ -91,6 +93,7 @@ final class SaverController {
             let root = SaverRootView(screenIndex: index)
                 .environmentObject(store)
                 .environmentObject(session)
+                .environmentObject(meter)
                 .environmentObject(Settings.shared)
             let host = SaverHostingView(rootView: root)
             // The window sets the size, not the view's own ideal size.
@@ -127,6 +130,7 @@ final class SaverController {
         observers = []
         lastDismissed = Date()
         store.startPolling(showing: false)
+        meter.stop()
         rehide?.cancel()
         rehide = nil
         session = nil

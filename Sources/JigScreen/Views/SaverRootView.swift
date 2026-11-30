@@ -1,7 +1,8 @@
 import SwiftUI
 import JigScreenCore
 
-/// The whole screen on one display: a background, the clock top left, the panel bottom right.
+/// The whole screen on one display: a background, the clock top left, the panel bottom right,
+/// and the processor line along the bottom edge.
 struct SaverRootView: View {
     let screenIndex: Int
     @EnvironmentObject private var store: StatusStore
@@ -34,6 +35,8 @@ struct SaverRootView: View {
                     .padding(44 * scale)
                     .animation(.easeInOut(duration: 4), value: drift)
                 }
+                CPUBar(width: geo.size.width, scale: scale, backed: background.needsBacking)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 if session.pointerShown {
                     CloseHint(desk: store.status?.desk != nil,
                               fleet: store.status.map { Board($0, now: Date()).workers.contains { $0.fleet != nil } } ?? false,
