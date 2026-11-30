@@ -134,7 +134,8 @@ The app reads the status once a minute for the icon, also while the screen is aw
 - The panel dims when the data is more than 2 minutes old.
 - The clock and the panel move a few points every 3 minutes. That guards against burn-in.
 - **A processor line**, along the bottom edge. It shows how busy this Mac is: empty is idle, the
-  full width is every core full. It reads this Mac's own processors every 2 seconds, with any data source.
+  full width is every core full. Its color is the load too: green up to 30%, yellow at 60%, red from
+  85%, with a soft glow. It reads this Mac's own processors every 2 seconds, with any data source.
 
 ## Data source
 

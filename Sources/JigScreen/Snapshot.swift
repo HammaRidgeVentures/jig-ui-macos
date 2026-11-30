@@ -4,10 +4,11 @@ import JigScreenCore
 
 /// Draws the screen into a PNG with no display and no permission. For the README and for checks.
 ///
-///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json] [--photos <folder>] [--clear] [--agents 12]
+///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json] [--photos <folder>] [--clear] [--agents 12] [--cpu 0.38]
 ///
 /// `--clear` empties the waiting list, to show the screen with nothing waiting.
 /// `--agents N` fills the sample until N agents are at work.
+/// `--cpu L` draws the processor line at load L, from 0 to 1.
 enum Snapshot {
     private static var window: NSWindow?
 
@@ -49,7 +50,7 @@ enum Snapshot {
             .environmentObject(store)
             .environmentObject(SaverSession(idleSince: Date().addingTimeInterval(-300)))
             // A fixed value, so the picture is the same on every run.
-            .environmentObject(CPUMeter(fixed: 0.38))
+            .environmentObject(CPUMeter(fixed: min(1, max(0, value("--cpu").flatMap { Double($0) } ?? 0.38))))
             .environmentObject(settings)
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []

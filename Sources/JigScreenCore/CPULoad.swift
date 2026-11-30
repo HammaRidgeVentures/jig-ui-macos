@@ -25,4 +25,35 @@ public enum CPULoad {
         guard total > 0 else { return nil }
         return min(1, max(0, busy / total))
     }
+
+    /// A color: red, green and blue, each from 0 to 1.
+    public struct Tone: Equatable {
+        public var red: Double
+        public var green: Double
+        public var blue: Double
+
+        public init(red: Double, green: Double, blue: Double) {
+            self.red = red
+            self.green = green
+            self.blue = blue
+        }
+    }
+
+    public static let calm = Tone(red: 0.19, green: 0.90, blue: 0.52)
+    public static let warm = Tone(red: 1.0, green: 0.82, blue: 0.16)
+    public static let hot = Tone(red: 1.0, green: 0.27, blue: 0.30)
+
+    /// The line's far end has the color of a load this much lower.
+    public static let sweep = 0.35
+
+    /// The color of a load. It is green up to 30%, yellow at 60% and red from 85%. Between those it blends.
+    public static func heat(_ load: Double) -> Tone {
+        func blend(_ a: Tone, _ b: Tone, _ t: Double) -> Tone {
+            Tone(red: a.red + (b.red - a.red) * t, green: a.green + (b.green - a.green) * t, blue: a.blue + (b.blue - a.blue) * t)
+        }
+        if load.isNaN || load <= 0.30 { return calm }
+        if load < 0.60 { return blend(calm, warm, (load - 0.30) / 0.30) }
+        if load < 0.85 { return blend(warm, hot, (load - 0.60) / 0.25) }
+        return hot
+    }
 }

@@ -193,6 +193,14 @@ check("cpu: every core full is one", 1.0, CPULoad.share(from: ticks(5, 5, 5), to
 check("cpu: no tick passed, no answer", true, CPULoad.share(from: ticks(5, 5, 5), to: ticks(5, 5, 5)) == nil)
 check("cpu: a counter that started over still counts", 0.5,
       CPULoad.share(from: ticks(UInt32.max - 4, 0, 0), to: ticks(5, 0, 10)) ?? -1)
+func tone(_ t: CPULoad.Tone) -> [Double] { [t.red, t.green, t.blue].map { ($0 * 100).rounded() / 100 } }
+check("heat: an idle Mac is green", tone(CPULoad.calm), tone(CPULoad.heat(0)))
+check("heat: still green at 30%", tone(CPULoad.calm), tone(CPULoad.heat(0.30)))
+check("heat: half way from green to yellow at 45%", [0.60, 0.86, 0.34], tone(CPULoad.heat(0.45)))
+check("heat: yellow at 60%", tone(CPULoad.warm), tone(CPULoad.heat(0.60)))
+check("heat: red from 85%", tone(CPULoad.hot), tone(CPULoad.heat(0.85)))
+check("heat: every core full is red", tone(CPULoad.hot), tone(CPULoad.heat(1)))
+check("heat: a load below zero is green", tone(CPULoad.calm), tone(CPULoad.heat(-0.2)))
 
 let odd = #"{"updatedAt":"2026-11-27T19:00:00.250Z","items":[{"id":"x","title":"t","kind":"vote","state":"paused"}],"agents":[{"name":"a"}]}"#
 let oddFile = try StatusFile.decode(Data(odd.utf8))
