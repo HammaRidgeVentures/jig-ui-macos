@@ -225,9 +225,11 @@ public struct Board: Equatable {
         for fleet in status.fleets ?? [] {
             for worker in fleet.workers where worker.state == "working" {
                 let agent = status.agents.first { $0.fleet == StatusFile.FleetRef(run: fleet.run, slot: worker.slot) }
+                // The issue's item: the one at work, or else any (a worker can wait on a deploy after its issue closed).
                 let issueID = agent?.currentItemId.flatMap { Board.shortIssue($0) != nil ? $0 : nil }
                     ?? worker.issue.flatMap { number in
-                        status.items.first { $0.state == .working && $0.id.hasSuffix("/\(fleet.repo ?? "")#\(number)") }?.id
+                        let mine = status.items.filter { $0.id.hasSuffix("/\(fleet.repo ?? "")#\(number)") }
+                        return (mine.first { $0.state == .working } ?? mine.first)?.id
                     }
                 let short = issueID.flatMap(Board.shortIssue) ?? worker.issue.map { "#\($0)" }
                 // Two runs of one repo: "shop worker 1", then "shop worker 1 (2)".
@@ -238,14 +240,16 @@ public struct Board: Equatable {
                     name = "\(name) (\(n))"
                 }
                 names.insert(name)
+                // Its turn ended and work it started still runs: it calls no tool, so no silence makes it stalled.
+                let background = worker.background ?? (agent?.background ?? false)
                 let heartbeat = worker.lastMoveAt ?? agent?.lastHeartbeat
-                let stuck = worker.stuck ?? false
-                let stalled = stuck || (heartbeat.map { now.timeIntervalSince($0) > Board.stallAfter } ?? false)
+                let stuck = !background && (worker.stuck ?? false)
+                let stalled = stuck || (!background && (heartbeat.map { now.timeIntervalSince($0) > Board.stallAfter } ?? false))
                 let move = worker.lastMove ?? (worker.lastMoveAt == nil ? agent?.activity : nil)
                 rows.append(Worker(name: name, task: issueID.flatMap { byID[$0]?.title } ?? (fleet.repo ?? "An issue"),
                                    since: worker.since, stalled: stalled, heartbeat: heartbeat,
                                    action: Activity.words(for: move) ?? "starting", issue: short,
-                                   agent: agent?.name ?? name,
+                                   background: background, agent: agent?.name ?? name,
                                    fleet: FleetInfo(run: fleet.run, slot: worker.slot, host: fleet.host, stuck: stuck,
                                                     log: worker.log, claudeLog: worker.claudeLog),
                                    project: fleet.repo ?? "fleet"))

@@ -90,6 +90,21 @@ check("fleet: a name taken by a session gets a number", "shop worker 3 (2)", thr
 check("fleet: the strip is kept under its session's name", "shop", three.agent)
 check("fleet: the task comes from its session's issue", "#9 · Fix the cart", three.line)
 check("fleet: a fresh move is not stuck", false, three.stalled)
+// A worker whose turn ended waits on a deploy: its issue closed, and its last move is 14 minutes old.
+let deployFile = StatusFile(updatedAt: now,
+    items: [.init(id: "acme/shop#9", title: "Fix the cart", kind: .task, state: .done)],
+    agents: [.init(name: "shop", currentItemId: "session:s", background: true, fleet: .init(run: "r", slot: 1))],
+    fleets: [.init(run: "r", repo: "shop", workers: [
+        .init(slot: 1, state: "working", issue: 9, since: now.addingTimeInterval(-1800), lastMove: "Bash",
+              lastMoveAt: now.addingTimeInterval(-840), stuck: false, background: true)])])
+let deploying = Board(deployFile, now: now).workers[0]
+check("fleet: a worker that waits on background work is not stalled", [true, false, true],
+      [deploying.background, deploying.stalled, deploying.pulse(at: now) == .steady])
+check("fleet: it keeps its issue's title after the issue closed", "#9 · Fix the cart", deploying.line)
+var olderJig = deployFile
+olderJig.fleets![0].workers[0].background = nil
+olderJig.fleets![0].workers[0].stuck = true
+check("fleet: an older Jig's stuck gives way to its session's background", false, Board(olderJig, now: now).workers[0].stalled)
 check("fleet: an older Jig with no fleets has none", 0, Board(StatusFile(updatedAt: now, items: [], agents: []), now: now).workers.count)
 let oldWorker = StatusFile(updatedAt: now, items: [], agents: [],
     fleets: [.init(run: "r", repo: "shop", workers: [.init(slot: 1, state: "working", issue: 4, since: now.addingTimeInterval(-3600))])])

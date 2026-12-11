@@ -108,12 +108,16 @@ public struct StatusFile: Decodable, Equatable {
         public var lastMoveAt: Date?
         /// A working worker with no move for 10 minutes. Nil: an older Jig.
         public var stuck: Bool?
+        /// Its session's turn ended and the session still runs: it waits on work it left running
+        /// (a deploy, a build). It calls no tool, and is never stuck. Nil: an older Jig.
+        public var background: Bool?
         /// The worker's own log, and the log of its Claude session: paths on the Mac that wrote the file.
         public var log: String?
         public var claudeLog: String?
 
         public init(slot: Int, state: String, issue: Int? = nil, since: Date? = nil, lastMove: String? = nil,
-                    lastMoveAt: Date? = nil, stuck: Bool? = nil, log: String? = nil, claudeLog: String? = nil) {
+                    lastMoveAt: Date? = nil, stuck: Bool? = nil, background: Bool? = nil, log: String? = nil,
+                    claudeLog: String? = nil) {
             self.slot = slot
             self.state = state
             self.issue = issue
@@ -121,6 +125,7 @@ public struct StatusFile: Decodable, Equatable {
             self.lastMove = lastMove
             self.lastMoveAt = lastMoveAt
             self.stuck = stuck
+            self.background = background
             self.log = log
             self.claudeLog = claudeLog
         }

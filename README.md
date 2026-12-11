@@ -117,7 +117,9 @@ The app reads the status once a minute for the icon, also while the screen is aw
   (`jig fleet`), which no session list shows. A two-line row says **FLEET** beside the time.
   Each row has the worker's issue and its **last move**:
   the tool its Claude session called last, and how long ago. A worker with no move for 10 minutes
-  is **stalled**, in red. A worker that is picking or waiting for an issue has no row.
+  is **stalled**, in red. A worker whose turn ended, and that waits on work it left running (a
+  deploy), says "background work" and is never stalled. A worker that is picking or waiting for an
+  issue has no row.
   Click a worker to see its log: the worker's own, then its Claude session's. The window reads
   them again every 5 seconds. With a status from another Mac, the log is not here: the window says
   what to run there.
@@ -212,7 +214,7 @@ Anything can write this file. Jig writes it with `jig status --json`. The sample
   The panel shows "background work", and never calls that agent stalled.
 - `deskUrl` is optional: the Decision Desk's link. Only an `https` link opens.
 - `fleets` is optional: Jig's fleet runs (`jig fleet json`). Each worker has `slot`, `state`,
-  `issue`, `since`, `lastMove`, `lastMoveAt`, `stuck`, `log` and `claudeLog`. An agent whose
+  `issue`, `since`, `lastMove`, `lastMoveAt`, `stuck`, `background`, `log` and `claudeLog`. An agent whose
   `fleet` is `{"run", "slot"}` is that worker's session: it shows once, as the worker.
   The app reads a log only inside `~/.claude/jig/fleet`, and only a `.log` file.
 - `activity` and `toolCalls` are optional. `activity` is the name of the tool the agent called last
