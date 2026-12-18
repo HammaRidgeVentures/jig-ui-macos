@@ -36,14 +36,7 @@ struct WorkerRow: View {
                         .lineLimit(1)
                         .layoutPriority(1)
                     Spacer(minLength: 0)
-                    if worker.fleet != nil {
-                        // A fleet worker's row is a link to its log: the word says which rows are.
-                        Text("FLEET")
-                            .font(.system(size: size(11), weight: .bold))
-                            .tracking(size(0.8))
-                            .foregroundStyle(Ink.label)
-                            .fixedSize()
-                    }
+                    if worker.fleet != nil { fleetMark(points: 15) }
                     time(pulse, points: 15)
                 }
                 HStack(alignment: .center, spacing: size(9)) {
@@ -69,6 +62,7 @@ struct WorkerRow: View {
                 .lineLimit(1)
                 .layoutPriority(1)
             Spacer(minLength: 0)
+            if worker.fleet != nil { fleetMark(points: 14) }
             ActivityStrip(bars: Array(bars.suffix(6)), pulse: pulse, scale: scale, height: 12)
             time(pulse, points: 14)
         }
@@ -87,11 +81,21 @@ struct WorkerRow: View {
                     .lineLimit(1)
                     .layoutPriority(1)
                 Spacer(minLength: size(2))
+                if worker.fleet != nil { fleetMark(points: 13) }
                 time(pulse, points: 13)
             }
             ActivityStrip(bars: bars, pulse: pulse, scale: scale, height: 10)
                 .padding(.leading, size(23))
         }
+    }
+
+    /// The mark on a fleet worker's row, at every size: a ship. The row is a link to the worker's log,
+    /// and no one watches a fleet worker in a session.
+    private func fleetMark(points: CGFloat) -> some View {
+        Text("🚢")
+            .font(.system(size: size(points)))
+            .fixedSize()
+            .accessibilityLabel("fleet worker")
     }
 
     /// The time at the right of a row. A stalled agent says so, in red, in its place.

@@ -114,8 +114,8 @@ The app reads the status once a minute for the icon, also while the screen is aw
   - **What it does now:** "running a command", "editing files", "thinking", "background work".
   - The heading has the tool calls a minute across every agent.
 - **Fleet workers** show under **Working** too, under their repo's name: Jig's background workers
-  (`jig fleet`), which no session list shows. A two-line row says **FLEET** beside the time.
-  Each row has the worker's issue and its **last move**:
+  (`jig fleet`), which no session list shows. A ship (🚢) beside the time marks a worker's row,
+  at every size. Each row has the worker's issue and its **last move**:
   the tool its Claude session called last, and how long ago. A worker with no move for 10 minutes
   is **stalled**, in red. A worker whose turn ended, and that waits on work it left running (a
   deploy), says "background work" and is never stalled. A worker that is picking or waiting for an
