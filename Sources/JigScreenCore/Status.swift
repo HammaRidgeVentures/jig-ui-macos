@@ -5,16 +5,13 @@ public struct StatusFile: Decodable, Equatable {
     public var updatedAt: Date
     public var items: [Item]
     public var agents: [Agent]
-    /// The Decision Desk's link, from `jig config desk_url`. Nil: no desk is set.
-    public var deskUrl: String?
     /// The fleet runs on the Mac that wrote the file (`jig fleet json`). Nil: an older Jig.
     public var fleets: [Fleet]?
+    /// What Jig decided in the last 7 days without asking. Nil: an older Jig, which takes no answers.
+    public var decided: [Decided]?
 
-    /// The desk's link, when it is a web address the app may open: https only.
-    public var desk: URL? {
-        guard let text = deskUrl, let url = URL(string: text), url.scheme == "https", url.host != nil else { return nil }
-        return url
-    }
+    /// The status comes from a Jig that takes answers (0.47.0 or newer): the inbox can show.
+    public var hasInbox: Bool { decided != nil }
 
     public struct Item: Decodable, Equatable, Identifiable {
         public var id: String
@@ -27,11 +24,13 @@ public struct StatusFile: Decodable, Equatable {
         public var startedAt: Date?
         public var waitingSince: Date?
         public var completedAt: Date?
-        /// A waiting issue has a card on the Decision Desk: true or false. Nil: no Desk, an older Jig, or no waiting issue.
-        public var onDesk: Bool?
+        /// The issue's link.
+        public var url: String?
+        /// The question that is up on a waiting issue. Nil: none is written there, or an older Jig.
+        public var ask: Ask?
 
         public init(id: String, title: String, kind: Kind, state: State, agent: String? = nil, issue: String? = nil,
-                    startedAt: Date? = nil, waitingSince: Date? = nil, completedAt: Date? = nil, onDesk: Bool? = nil) {
+                    startedAt: Date? = nil, waitingSince: Date? = nil, completedAt: Date? = nil, url: String? = nil, ask: Ask? = nil) {
             self.id = id
             self.title = title
             self.kind = kind
@@ -41,7 +40,8 @@ public struct StatusFile: Decodable, Equatable {
             self.startedAt = startedAt
             self.waitingSince = waitingSince
             self.completedAt = completedAt
-            self.onDesk = onDesk
+            self.url = url
+            self.ask = ask
         }
     }
 
@@ -131,12 +131,12 @@ public struct StatusFile: Decodable, Equatable {
         }
     }
 
-    public init(updatedAt: Date, items: [Item], agents: [Agent], deskUrl: String? = nil, fleets: [Fleet]? = nil) {
+    public init(updatedAt: Date, items: [Item], agents: [Agent], fleets: [Fleet]? = nil, decided: [Decided]? = nil) {
         self.updatedAt = updatedAt
         self.items = items
         self.agents = agents
-        self.deskUrl = deskUrl
         self.fleets = fleets
+        self.decided = decided
     }
 
     /// A word this app doesn't know reads as `.other`, so a newer writer never breaks the screen.

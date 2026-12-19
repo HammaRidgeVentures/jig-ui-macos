@@ -166,23 +166,10 @@ final class StatusStore: ObservableObject {
         return try result.get()
     }
 
-    /// Runs Jig's own tool in a login shell, so `gh` and `jq` are on the PATH.
     private static func runJig() throws -> Data {
-        let tool = ("~/.claude/jig/bin/jig" as NSString).expandingTildeInPath
-        guard FileManager.default.isExecutableFile(atPath: tool) else { throw Problem("Jig is not set up on this Mac") }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/bin/zsh")
-        process.arguments = ["-lc", "exec \"$0\" status --json", tool]
-        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
-        let out = Pipe()
-        process.standardOutput = out
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            throw Problem(process.terminationStatus == 2 ? "GitHub can't be reached" : "jig status failed")
-        }
+        guard JigTool.isHere else { throw Problem("Jig is not set up on this Mac") }
+        let (code, data) = try JigTool.run(["status", "--json"])
+        guard code == 0 else { throw Problem(code == 2 ? "GitHub can't be reached" : "jig status failed") }
         return data
     }
 

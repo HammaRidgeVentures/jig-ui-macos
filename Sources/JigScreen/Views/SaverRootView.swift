@@ -29,7 +29,7 @@ struct SaverRootView: View {
                         StatusPanel(board: store.status.map { Board($0, now: now) },
                                     log: store.log, problem: store.problem, now: now, scale: scale, backed: background.needsBacking,
                                     room: Board.Layout.room(height: geo.size.height, scale: scale),
-                                    desk: store.status?.desk, open: session.open, showLog: session.showLog)
+                                    openInbox: store.status?.hasInbox == true ? session.openInbox : nil, showLog: session.showLog)
                             .offset(x: -drift.width, y: -drift.height)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     }
@@ -39,7 +39,7 @@ struct SaverRootView: View {
                 CPUBar(width: geo.size.width, scale: scale, backed: background.needsBacking)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 if session.pointerShown {
-                    CloseHint(desk: store.status?.desk != nil,
+                    CloseHint(inbox: store.status.map { $0.hasInbox && Board($0, now: Date()).waitingCount > 0 } ?? false,
                               fleet: store.status.map { Board($0, now: Date()).workers.contains { $0.fleet != nil } } ?? false,
                               scale: scale, backed: background.needsBacking)
                         .padding(44 * scale)
@@ -60,22 +60,23 @@ struct SaverRootView: View {
 
 /// Bottom left, while the pointer shows: how to close the screen, and what a click opens.
 struct CloseHint: View {
-    let desk: Bool
+    /// Something waits on the owner: a click on it opens the inbox.
+    let inbox: Bool
     /// A fleet worker shows: a click on it opens its log.
     var fleet: Bool = false
     let scale: CGFloat
     let backed: Bool
 
-    static func words(desk: Bool, fleet: Bool) -> String {
+    static func words(inbox: Bool, fleet: Bool) -> String {
         var parts: [String] = []
-        if desk { parts.append("Click Decisions to open the desk") }
+        if inbox { parts.append("Click what waits on you to answer it") }
         if fleet { parts.append(parts.isEmpty ? "Click a fleet worker for its log" : "click a fleet worker for its log") }
         if parts.isEmpty { return "Click anywhere or press a key to close" }
         return (parts + ["click anywhere else or press a key to close"]).joined(separator: " · ")
     }
 
     var body: some View {
-        Text(CloseHint.words(desk: desk, fleet: fleet))
+        Text(CloseHint.words(inbox: inbox, fleet: fleet))
             .font(.system(size: 15 * scale, weight: .medium))
             .foregroundStyle(Ink.secondary)
             .padding(.horizontal, 14 * scale)

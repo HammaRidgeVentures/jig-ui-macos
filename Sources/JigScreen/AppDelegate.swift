@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         corner.set(settings.hotCorner)
 
+        if arguments.contains("--inbox") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.openInbox() } }
         if arguments.contains("--preview") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.preview() } }
     }
 
@@ -64,7 +65,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         menu.addItem(action("Open Jig Screen", #selector(preview)))
-        if store.status?.desk != nil { menu.addItem(action("Open Decision Desk", #selector(openDesk))) }
+        if let status = store.status, status.hasInbox {
+            let waiting = Board(status, now: Date()).waitingCount
+            menu.addItem(action(waiting > 0 ? "What waits on you (\(waiting))…" : "What waits on you…", #selector(openInbox)))
+        }
         menu.addItem(.separator())
 
         let idle = NSMenu()
@@ -170,9 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         saver.show(idleSince: Date().addingTimeInterval(-TimeInterval(settings.idleMinutes * 60)))
     }
 
-    @objc private func openDesk() {
-        if let desk = store.status?.desk { NSWorkspace.shared.open(desk) }
-    }
+    @objc private func openInbox() { InboxWindow.show(store) }
 
     /// The hot key shows the screen, or closes it.
     private func toggle() {

@@ -2,9 +2,22 @@
   "updatedAt": "2026-11-27T19:00:00Z",
   "items": [
     { "id": "session:a1", "title": "Ship the new price page to production?", "kind": "approval", "state": "waiting_user", "agent": "shop", "issue": "acme/shop#210", "startedAt": null, "waitingSince": "2026-11-27T18:18:00Z", "completedAt": null },
-    { "id": "acme/shop#212", "title": "Which of the two refund emails do we send?", "kind": "question", "state": "waiting_user", "agent": null, "startedAt": null, "waitingSince": "2026-11-27T18:47:00Z", "completedAt": null, "onDesk": true },
+    { "id": "acme/shop#212", "title": "Which of the two refund emails do we send?", "kind": "question", "state": "waiting_user", "agent": null, "startedAt": null, "waitingSince": "2026-11-27T18:47:00Z", "completedAt": null, "url": "https://github.com/acme/shop/issues/212",
+      "ask": {"q": "Refund the 4 buyers who paid twice in June?", "why": "It was our bug, and nobody has asked yet.", "line": "money", "crosses": "moves money", "tried": "The logs show 4 double charges, $116 in all. No past answer covers it.", "more": "", "minutes": 1, "due": "", "kind": "refund-our-bug", "at": "2026-11-27T18:47:00Z",
+        "options": [
+          {"id": "1", "label": "Refund all 4", "do": "build", "then": "An agent refunds $116 and sends each buyer the usual note."},
+          {"id": "2", "label": "Refund who asks", "do": "close", "then": "Nothing is sent. The issue closes."}
+        ],
+        "links": [{"label": "The 4 charges", "url": "https://example.com/charges"}] } },
     { "id": "session:c3", "title": "Claude needs your permission to use Bash", "kind": "approval", "state": "waiting_user", "agent": "docs", "startedAt": null, "waitingSince": "2026-11-27T18:56:30Z", "completedAt": null },
-    { "id": "acme/site#77", "title": "Pick a hero photo for the landing page", "kind": "question", "state": "waiting_user", "agent": null, "startedAt": null, "waitingSince": "2026-11-27T18:58:00Z", "completedAt": null, "onDesk": false },
+    { "id": "acme/site#77", "title": "Renew the site’s domain", "kind": "question", "state": "waiting_user", "agent": null, "startedAt": null, "waitingSince": "2026-11-27T18:58:00Z", "completedAt": null, "url": "https://github.com/acme/site/issues/77",
+      "ask": {"q": "Renew the domain before it lapses?", "why": "Only you can sign in to the registrar.", "line": "hands", "crosses": "needs your own hands", "tried": "The registrar has no API, and the card on file is out of date.", "more": "", "minutes": 3, "due": "2026-12-04", "kind": "none", "at": "2026-11-27T18:58:00Z",
+        "options": [
+          {"id": "1", "label": "Do it with me", "do": "with", "then": "A new session opens. Claude does each step it can, and you do the rest."},
+          {"id": "2", "label": "It's done", "do": "build", "then": "An agent checks it, then goes on from there."},
+          {"id": "3", "label": "Drop it", "do": "drop", "then": "The issue closes. Nothing more is built on it."}
+        ],
+        "links": [] } },
 
     { "id": "acme/shop#210", "title": "Put the new price page live", "kind": "task", "state": "working", "agent": "shop", "startedAt": "2026-11-27T17:40:00Z", "waitingSince": null, "completedAt": null },
     { "id": "acme/shop#208", "title": "Fix the cart total when a coupon is removed", "kind": "task", "state": "working", "agent": "shop 2", "startedAt": "2026-11-27T18:36:00Z", "waitingSince": null, "completedAt": null },
@@ -45,5 +58,9 @@
         { "slot": 2, "state": "picking", "issue": null, "since": "2026-11-27T18:59:50Z", "session": null, "lastMove": null,
           "lastMoveAt": null, "stuck": false, "log": null, "claudeLog": null }
       ] }
+  ],
+  "decided": [
+    {"repo": "acme/shop", "issue": 205, "pick": "Show three plans on the price page, not four", "why": "the fourth had one buyer in a year", "date": "2026-11-27", "at": "2026-11-27T15:10:00Z"},
+    {"repo": "acme/site", "issue": 71, "pick": "Keep the old blog links working", "why": "search still sends people to them", "date": "2026-11-26", "at": "2026-11-26T20:02:00Z"}
   ]
 }

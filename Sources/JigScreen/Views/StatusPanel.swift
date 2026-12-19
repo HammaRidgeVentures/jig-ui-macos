@@ -12,9 +12,8 @@ struct StatusPanel: View {
     let backed: Bool
     /// The room for the three lists, in points before scaling.
     var room: Double = Board.Layout.room
-    /// The Decision Desk's link. "Decisions" opens it on a click. Nil: no desk, no link.
-    var desk: URL? = nil
-    var open: (URL) -> Void = { _ in }
+    /// A click on the blocked list or on "Decisions" shows the inbox. Nil: they are no links.
+    var openInbox: (() -> Void)? = nil
     /// A click on a fleet worker shows its log. Nil: a row is no link.
     var showLog: ((Board.Worker) -> Void)? = nil
 
@@ -25,7 +24,7 @@ struct StatusPanel: View {
             if let board {
                 let layout = board.layout(room: room)
                 counts(board)
-                if layout.blocked > 0 { blocked(board, show: layout.blocked) }
+                if layout.blocked > 0 { link(blocked(board, show: layout.blocked)) }
                 rule
                 working(board, layout: layout)
                 if layout.finished > 0 {
@@ -66,6 +65,19 @@ struct StatusPanel: View {
         Text("+ \(count) more")
             .font(.system(size: size(15), weight: .medium))
             .foregroundStyle(Ink.secondary)
+    }
+
+    /// What waits on the owner opens the inbox on a click.
+    @ViewBuilder
+    private func link<Content: View>(_ view: Content) -> some View {
+        if let openInbox {
+            view
+                .contentShape(Rectangle())
+                .onTapGesture { openInbox() }
+                .onHover { inside in inside ? NSCursor.pointingHand.push() : NSCursor.pop() }
+        } else {
+            view
+        }
     }
 
     // MARK: The three counts
@@ -217,24 +229,9 @@ struct StatusPanel: View {
     private func footer(_ board: Board) -> some View {
         VStack(alignment: .leading, spacing: size(8)) {
             HStack(alignment: .top, spacing: size(8)) {
-                let decisions = stat(board.decisions, board.decisions == 1 ? "Decision" : "Decisions", board.decisions > 0 ? Ink.amber : nil)
-                if let desk {
-                    decisions
-                        .contentShape(Rectangle())
-                        .onTapGesture { open(desk) }
-                        .onHover { inside in inside ? NSCursor.pointingHand.push() : NSCursor.pop() }
-                } else {
-                    decisions
-                }
+                link(stat(board.decisions, board.decisions == 1 ? "Decision" : "Decisions", board.decisions > 0 ? Ink.amber : nil))
                 stat(board.queued, "To do", nil)
                 stat(board.shipped, "Shipped today", nil)
-            }
-            if board.offDesk > 0 {
-                // A decision with no Desk card yet: Jig's hourly sync writes it. Said here, so a click on
-                // Decisions that opens a Desk without it is no surprise.
-                Text("\(board.offDesk) not on the Desk yet")
-                    .font(.system(size: size(14), weight: .medium))
-                    .foregroundStyle(Ink.amber)
             }
             Text("updated \(Elapsed.short(from: board.updatedAt, to: now)) ago" + (board.failed > 0 ? " · \(board.failed) failed" : ""))
                 .font(.system(size: size(14)))

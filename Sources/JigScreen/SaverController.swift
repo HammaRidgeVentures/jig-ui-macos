@@ -11,8 +11,8 @@ final class SaverSession: ObservableObject {
     @Published var pointerShown = false
     /// Closes the screen. A click on any place that is not a link calls it.
     var close: () -> Void = {}
-    /// Closes the screen and opens a link in the browser.
-    var open: (URL) -> Void = { _ in }
+    /// Closes the screen and shows what waits on the owner, with the answers.
+    var openInbox: () -> Void = {}
     /// Closes the screen and shows a fleet worker's log.
     var showLog: (Board.Worker) -> Void = { _ in }
     init(idleSince: Date) { self.idleSince = idleSince }
@@ -63,9 +63,10 @@ final class SaverController {
         previousApp = NSWorkspace.shared.frontmostApplication
         let session = SaverSession(idleSince: idleSince)
         session.close = { [weak self] in self?.closeByClick() }
-        session.open = { [weak self] url in
-            self?.dismiss()
-            NSWorkspace.shared.open(url)
+        session.openInbox = { [weak self] in
+            guard let self else { return }
+            self.dismiss("the inbox")
+            InboxWindow.show(self.store)
         }
         session.showLog = { [weak self] worker in
             self?.dismiss("a worker's log")
@@ -130,7 +131,7 @@ final class SaverController {
         observers.forEach { NotificationCenter.default.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) }
         observers = []
         lastDismissed = Date()
-        store.startPolling(showing: false)
+        store.startPolling(showing: InboxWindow.isOpen)
         meter.stop()
         rehide?.cancel()
         rehide = nil

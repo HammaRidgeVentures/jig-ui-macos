@@ -24,13 +24,29 @@ let second = StatusFile(updatedAt: now, items: [.init(id: "session:x", title: "?
 check("blocked: a second session of a project shows the project, with no number", "shop · #7", Board(second, now: now).blocked[0].origin)
 check("decisions: the issues that wait, outside every session", 2, board.decisions)
 check("waiting: the blocked sessions and the decisions", 4, board.waitingCount)
-check("off the Desk: a decision with no card yet", 1, board.offDesk)
-let noDesk = StatusFile(updatedAt: now, items: [
-    .init(id: "acme/shop#1", title: "A", kind: .question, state: .waitingUser),
-    .init(id: "acme/shop#2", title: "B", kind: .question, state: .waitingUser, onDesk: true),
-    .init(id: "session:x", title: "C", kind: .question, state: .waitingUser, agent: "shop", onDesk: false),
-], agents: [])
-check("off the Desk: unknown and on-Desk issues and sessions don't count", 0, Board(noDesk, now: now).offDesk)
+// The inbox: what waits on the owner, as cards with answers.
+let inbox = Inbox(file)
+check("inbox: a question with a date comes first", ["site#77", "shop#212"], inbox.cards.map(\.name))
+check("inbox: the cards and the sessions are the screen's count", board.waitingCount, inbox.cards.count + inbox.sessions.count)
+check("inbox: a question reads", "Refund the 4 buyers who paid twice in June?", inbox.cards[1].ask?.question ?? "")
+check("inbox: the pick comes first", ["Refund all 4", "Refund who asks"], inbox.cards[1].ask?.options.map(\.label) ?? [])
+check("inbox: a session's id opens it", ["a1", "c3"], inbox.sessions.map(\.id))
+check("inbox: the owner's minutes", 4, inbox.minutes)
+check("inbox: what was decided without asking", ["shop#205", "site#71"], inbox.decided.map(\.name))
+func waits(_ json: String) -> Inbox {
+    Inbox(try! StatusFile.decode(Data(#"{"updatedAt":"2026-11-27T19:00:00Z","agents":[],"decided":[],"items":[\#(json)]}"#.utf8)))
+}
+let bare = #""title":"A name","kind":"question","state":"waiting_user""#
+check("inbox: an issue with no question is a card", true, waits(#"{"id":"acme/shop#1",\#(bare)}"#).cards.map(\.ask) == [nil])
+check("inbox: an odd question reads as none, and hides nothing", [true, true, true],
+      ["7", #"{"q":5,"options":"x"}"#, #"{"q":"Yes?","options":[]}"#].map { waits(#"{"id":"acme/shop#1",\#(bare),"ask":\#($0)}"#).cards.map(\.ask) == [nil] })
+let linked = waits(#"{"id":"acme/shop#1","url":"javascript:1",\#(bare),"ask":{"q":"Yes?","options":[{"id":"1","label":"Yes"},4],"links":[{"label":"a","url":"file:///etc/hosts"},{"url":"https://example.com/b"}]}}"#)
+check("inbox: only an https link shows", ["https://example.com/b"], linked.cards[0].ask?.links.map(\.label) ?? [])
+check("inbox: an issue's link that is not https is none", true, linked.cards[0].url == nil)
+check("inbox: an older Jig takes no answers", [true, false], [file, second].map(\.hasInbox))
+func said(_ json: String) -> Said { Said.read(Data(json.utf8)) }
+check("answer: done", [true, false, false, false], [#"{"ok":true,"did":"build","say":"x"}"#, #"{"ok":true,"did":"with"}"#, #"{"ok":false,"why":"x"}"#, ""].map { said($0).isOver })
+check("answer: no words from jig says what to do", "GitHub can't be reached. Nothing changed. Try again.", said("").why ?? "")
 func w(_ name: String) -> Board.Worker { board.workers.first { $0.name == name }! }
 check("working: an agent that waits on the owner is left out; stalled first", ["shop worker 1", "feeds", "site", "news", "shop 2"], board.workers.map(\.name))
 check("working: a heartbeat older than 10 minutes is stalled", [true, true, false, false, false], board.workers.map(\.stalled))
@@ -242,11 +258,6 @@ let oddFile = try StatusFile.decode(Data(odd.utf8))
 check("a time with fractions reads", true, oddFile.updatedAt > Date(timeIntervalSince1970: 0))
 check("an unknown kind and state read as other", [StatusFile.Kind.other.rawValue, StatusFile.State.other.rawValue], [oddFile.items[0].kind.rawValue, oddFile.items[0].state.rawValue])
 check("a missing optional key is nil", true, oddFile.agents[0].lastHeartbeat == nil && oddFile.items[0].agent == nil)
-check("no desk key, no desk", true, oddFile.desk == nil)
-let withDesk = try StatusFile.decode(Data(#"{"updatedAt":"2026-11-27T19:00:00Z","items":[],"agents":[],"deskUrl":"https://claude.ai/artifact/abc"}"#.utf8))
-check("the desk's link reads", "https://claude.ai/artifact/abc", withDesk.desk?.absoluteString ?? "")
-check("a desk link that is not https is not opened", true,
-      StatusFile(updatedAt: now, items: [], agents: [], deskUrl: "file:///etc/hosts").desk == nil)
 check("an agent with no item shows a dash", "—", Board(oddFile, now: oddFile.updatedAt).workers[0].task)
 
 func logo(_ width: CGFloat, _ height: CGFloat, screen: CGFloat = 1500) -> [CGFloat] {

@@ -4,12 +4,13 @@ import JigScreenCore
 
 /// Draws the screen into a PNG with no display and no permission. For the README and for checks.
 ///
-///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json] [--photos <folder>] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png]
+///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json] [--photos <folder>] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--inbox]
 ///
 /// `--clear` empties the waiting list, to show the screen with nothing waiting.
 /// `--agents N` fills the sample until N agents are at work.
 /// `--cpu L` draws the processor line at load L, from 0 to 1.
 /// `--logo F` draws the picture in file F beside the clock.
+/// `--inbox` draws the window with what waits on you, in place of the screen.
 enum Snapshot {
     private static var window: NSWindow?
 
@@ -48,13 +49,25 @@ enum Snapshot {
             exit(1)
         }
 
+        if arguments.contains("--inbox") {
+            let model = InboxModel(store: store)
+            if let first = value("--unfold"), let card = Inbox(store.status!).cards.first(where: { $0.name == first }) { model.unfolded = card.id }
+            draw(NSHostingView(rootView: InboxView(model: model).background(Color(nsColor: .windowBackgroundColor))),
+                 size: value("--size") == nil ? CGSize(width: 480, height: 640) : size, to: path, after: 1)
+            return
+        }
+
         let root = SaverRootView(screenIndex: 0)
             .environmentObject(store)
             .environmentObject(SaverSession(idleSince: Date().addingTimeInterval(-300)))
             // A fixed value, so the picture is the same on every run.
             .environmentObject(CPUMeter(fixed: min(1, max(0, value("--cpu").flatMap { Double($0) } ?? 0.38))))
             .environmentObject(settings)
-        let host = NSHostingView(rootView: root)
+        // Give a photo time to load and fade in.
+        draw(NSHostingView(rootView: root), size: size, to: path, after: value("--photos") == nil ? 1 : 4)
+    }
+
+    private static func draw<Content: View>(_ host: NSHostingView<Content>, size: CGSize, to path: String, after seconds: Double) {
         host.sizingOptions = []
         let frame = NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: size)
         let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -62,9 +75,7 @@ enum Snapshot {
         window.setFrame(frame, display: true)
         window.orderFrontRegardless()
         Snapshot.window = window
-
-        // Give a photo time to load and fade in.
-        DispatchQueue.main.asyncAfter(deadline: .now() + (value("--photos") == nil ? 1.0 : 4.0)) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
             guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { exit(1) }
             host.cacheDisplay(in: host.bounds, to: bitmap)
             guard let png = bitmap.representation(using: .png, properties: [:]) else { exit(1) }

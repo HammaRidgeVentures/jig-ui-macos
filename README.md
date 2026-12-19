@@ -57,7 +57,7 @@ password are your lock, so keep both.
 
 A mouse move does not close the screen. It shows the pointer, so you can click what is on it:
 
-- Click **Decisions** to open your Decision Desk in the browser (when Jig has a desk set).
+- Click the **Blocked on you** list, or **Decisions**, to see what waits on you and answer it.
 - Click a fleet worker to open its log in a window of its own.
 - Click anywhere else, or press any key, to close the screen.
 
@@ -66,7 +66,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 | Item | What it does |
 | --- | --- |
 | **Open Jig Screen** | Shows the screen at once, any time. |
-| **Open Decision Desk** | Opens your desk in the browser. Shows only when Jig has a desk set. |
+| **What waits on you** | Opens the inbox: each question, with its answers as buttons. Needs Jig 0.47.0 or newer. |
 | **Start after** | How long the Mac is idle before the screen shows. 5 minutes at first. |
 | **Data source** | Where the status comes from. See below. |
 | **Background** | A solid color, or a slideshow of your photos. |
@@ -128,8 +128,7 @@ The app reads the status once a minute for the icon, also while the screen is aw
   what to run there.
 - **Done · ready to archive.** The two sessions that finished last, one line each.
 - **Footer.** Three counts of the issues outside the sessions: **Decisions** (the issues that wait
-  on you, in amber), **To do** (the issues an agent can take) and **Shipped today**. An amber line
-  "N not on the Desk yet" counts the decisions with no Desk card yet (Jig's hourly sync adds them).
+  on you, in amber), **To do** (the issues an agent can take) and **Shipped today**.
   Then the age of the data, and a count of failed items when there is one.
 - **Room for it all.** The lists share the panel's height. The blocked list comes first:
   - An agent's row gets smaller as more agents work: two lines each (up to 5 agents), then one
@@ -143,6 +142,22 @@ The app reads the status once a minute for the icon, also while the screen is aw
 - **A processor line**, along the bottom edge. It shows how busy this Mac is: empty is idle, the
   full width is every core full. Its color is the load too: green up to 30%, yellow at 60%, red from
   85%, with a soft glow. It reads this Mac's own processors every 2 seconds, with any data source.
+
+## What waits on you
+
+![The inbox, from the sample data](docs/inbox.png)
+
+The inbox is a small window with one card for each thing that waits on you.
+
+- **A question** has its answers as buttons. The first one is Jig's pick. A press writes your answer
+  on the GitHub issue at once, and an agent takes it from there.
+- **Later** puts it off. **More** shows what each answer does, and takes your own words.
+- **A session that stopped for you** has a button that opens it in the Claude app.
+- **Decided for you** lists the picks Jig made without asking in the last 7 days. **Change** hands one
+  back to an agent, with your words.
+
+The cards come from the same status as the screen, so the two never differ. The buttons run Jig's own
+tool on this Mac, also when the status comes from another Mac.
 
 ## Data source
 
@@ -188,7 +203,6 @@ Anything can write this file. Jig writes it with `jig status --json`. The sample
 ```json
 {
   "updatedAt": "2026-11-27T19:00:00Z",
-  "deskUrl": "https://claude.ai/artifact/…",
   "items": [
     { "id": "acme/shop#208", "title": "Fix the cart total", "kind": "task", "state": "working",
       "agent": "shop", "issue": null, "startedAt": "2026-11-27T18:36:00Z", "waitingSince": null,
@@ -213,9 +227,10 @@ Anything can write this file. Jig writes it with `jig status --json`. The sample
   A fleet worker's project is its run's `repo`.
 - `issue` is optional: the issue a session works on (`"acme/shop#208"`). The panel shows its number.
 - `background` is optional. `true` means the session's turn ended and work it started still runs.
-- `onDesk` is optional: on a waiting issue, `false` means it has no Decision Desk card yet.
   The panel shows "background work", and never calls that agent stalled.
-- `deskUrl` is optional: the Decision Desk's link. Only an `https` link opens.
+- `ask` is optional: the question on a waiting issue, as `jig ask` writes it. The inbox shows it.
+- `url` is optional: an issue's link. Only an `https` link opens.
+- `decided` is optional: the picks made without asking. Without it, the app shows no inbox.
 - `fleets` is optional: Jig's fleet runs (`jig fleet json`). Each worker has `slot`, `state`,
   `issue`, `since`, `lastMove`, `lastMoveAt`, `stuck`, `background`, `log` and `claudeLog`. An agent whose
   `fleet` is `{"run", "slot"}` is that worker's session: it shows once, as the worker.
