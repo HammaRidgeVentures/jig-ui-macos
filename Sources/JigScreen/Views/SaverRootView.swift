@@ -1,7 +1,8 @@
 import SwiftUI
 import JigScreenCore
 
-/// The whole screen on one display: a background, the clock top left, the panel bottom right,
+/// The whole screen on one display: a background, the clock top left (with the logo
+/// beside it), the panel bottom right,
 /// and the processor line along the bottom edge.
 struct SaverRootView: View {
     let screenIndex: Int
@@ -22,7 +23,7 @@ struct SaverRootView: View {
                     let now = timeline.date
                     let drift = Drift.offset(at: now)
                     ZStack {
-                        ClockView(now: now, scale: scale, backed: background.needsBacking)
+                        ClockView(now: now, logo: settings.logo, screenWidth: geo.size.width, scale: scale, backed: background.needsBacking)
                             .offset(drift)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         StatusPanel(board: store.status.map { Board($0, now: now) },

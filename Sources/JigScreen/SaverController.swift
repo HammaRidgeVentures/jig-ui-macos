@@ -74,6 +74,7 @@ final class SaverController {
         self.session = session
         modifiers = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
         store.startPolling(showing: true)
+        Settings.shared.loadLogo()
         meter.start()
 
         for (index, screen) in NSScreen.screens.enumerated() {

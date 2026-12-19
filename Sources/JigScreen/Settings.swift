@@ -45,6 +45,10 @@ final class Settings: ObservableObject {
     @Published var photoFolder: String? { didSet { defaults.set(photoFolder, forKey: "photoFolder") } }
     @Published var secondsPerPhoto: Int { didSet { defaults.set(secondsPerPhoto, forKey: "secondsPerPhoto") } }
 
+    @Published var logoPath: String? { didSet { defaults.set(logoPath, forKey: "logoPath"); loadLogo() } }
+    /// The picture at `logoPath`. Nil when there is none, or when the file can't be read.
+    @Published private(set) var logo: Logo?
+
     @Published var hotKey: HotKey? { didSet { saveHotKey() } }
     @Published var hotCorner: Corner { didSet { defaults.set(hotCorner.rawValue, forKey: "hotCorner") } }
 
@@ -70,6 +74,7 @@ final class Settings: ObservableObject {
         photoFolder = defaults.string(forKey: "photoFolder")
         let seconds = defaults.integer(forKey: "secondsPerPhoto")
         secondsPerPhoto = seconds > 0 ? seconds : 12
+        logoPath = defaults.string(forKey: "logoPath")
         if let label = defaults.string(forKey: "hotKeyLabel") {
             hotKey = HotKey(keyCode: UInt32(defaults.integer(forKey: "hotKeyCode")),
                             modifiers: UInt32(defaults.integer(forKey: "hotKeyModifiers")), label: label)
@@ -78,6 +83,9 @@ final class Settings: ObservableObject {
         }
         hotCorner = Corner(rawValue: defaults.string(forKey: "hotCorner") ?? "") ?? .off
     }
+
+    /// Reads the logo's file again, so a changed picture shows.
+    func loadLogo() { logo = Logo.load(logoPath) }
 
     private func saveHotKey() {
         guard let hotKey else {

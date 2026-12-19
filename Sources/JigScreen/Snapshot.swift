@@ -4,11 +4,12 @@ import JigScreenCore
 
 /// Draws the screen into a PNG with no display and no permission. For the README and for checks.
 ///
-///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json] [--photos <folder>] [--clear] [--agents 12] [--cpu 0.38]
+///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json] [--photos <folder>] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png]
 ///
 /// `--clear` empties the waiting list, to show the screen with nothing waiting.
 /// `--agents N` fills the sample until N agents are at work.
 /// `--cpu L` draws the processor line at load L, from 0 to 1.
+/// `--logo F` draws the picture in file F beside the clock.
 enum Snapshot {
     private static var window: NSWindow?
 
@@ -28,6 +29,7 @@ enum Snapshot {
         } else {
             settings.background = .solid
         }
+        settings.logoPath = value("--logo")
         do {
             var file = try StatusStore.load(value("--source").map { DataSource.file($0) } ?? .sample)
             if value("--source") != nil { file = file.moved(to: Date()) }

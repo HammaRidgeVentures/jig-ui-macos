@@ -121,6 +121,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         background.addItem(submenu("Each photo stays", pace, detail: "\(settings.secondsPerPhoto) s"))
         menu.addItem(submenu("Background", background, detail: settings.background == .slideshow ? "Photos" : "Color"))
 
+        let logo = NSMenu()
+        logo.addItem(action(settings.logoPath == nil ? "Choose a logo…" : "Change the logo…", #selector(pickLogo)))
+        if settings.logoPath != nil { logo.addItem(action("Remove the logo", #selector(removeLogo))) }
+        menu.addItem(submenu("Logo", logo, detail: settings.logoPath.map { ($0 as NSString).lastPathComponent } ?? "None"))
+
         let keys = NSMenu()
         keys.addItem(action(settings.hotKey == nil ? "Set a hot key…" : "Change the hot key…", #selector(recordHotKey)))
         if settings.hotKey != nil { keys.addItem(action("Remove the hot key", #selector(removeHotKey))) }
@@ -287,6 +292,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             settings.background = .slideshow
         }
     }
+
+    @objc private func pickLogo() {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.message = "Choose a logo. It shows to the left of the time."
+        panel.allowedContentTypes = [.image, .pdf]
+        panel.canChooseDirectories = false
+        if let path = settings.logoPath { panel.directoryURL = URL(fileURLWithPath: path).deletingLastPathComponent() }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard Logo.load(url.path) != nil else {
+            tell("That picture can't be read.", "Pick a PNG, JPEG, SVG or PDF file.")
+            return
+        }
+        settings.logoPath = url.path
+    }
+
+    @objc private func removeLogo() { settings.logoPath = nil }
 
     @objc private func pickPace(_ sender: NSMenuItem) { settings.secondsPerPhoto = sender.tag }
 

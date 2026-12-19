@@ -70,6 +70,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 | **Start after** | How long the Mac is idle before the screen shows. 5 minutes at first. |
 | **Data source** | Where the status comes from. See below. |
 | **Background** | A solid color, or a slideshow of your photos. |
+| **Logo** | A picture to the left of the time. You pick the file: PNG, JPEG, SVG or PDF. None at first. |
 | **Hot key** | A key that shows the screen from anywhere, and closes it. You pick it. None at first. |
 | **Hot corner** | A corner of the display. Rest the pointer there and the screen shows. Off at first. |
 | **Launch at login** | Starts Jig Screen when you log in. |
@@ -95,7 +96,9 @@ The app reads the status once a minute for the icon, also while the screen is aw
 
 ## The screen
 
-- **Clock**, top left.
+- **Clock**, top left. Your logo sits to the left of the time when you pick one (**Logo** in the
+  menu). It is as tall as the clock and keeps its shape. A picture that is filled to its corners gets
+  round ones, as on an app icon. The app reads the file each time the screen opens, so keep it in place.
 - **Three counts**, on top of the panel. They sort every session into one of three:
   - **Blocked** (red): a session that waits on you. It is at a question, a plan or a permission
     prompt, or its turn ended with an ask (🔴).
@@ -250,7 +253,7 @@ The code is SwiftUI in an `NSHostingView`. It has no web view and no outside pac
 A snapshot takes more options:
 
 ```bash
-"$(swift build --show-bin-path)/JigScreen" --snapshot out.png --size 1440x900 --source status.json --photos ~/Pictures --clear --agents 12
+"$(swift build --show-bin-path)/JigScreen" --snapshot out.png --size 1440x900 --source status.json --photos ~/Pictures --clear --agents 12 --logo logo.png
 ```
 
 ## Limits

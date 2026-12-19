@@ -249,5 +249,16 @@ check("a desk link that is not https is not opened", true,
       StatusFile(updatedAt: now, items: [], agents: [], deskUrl: "file:///etc/hosts").desk == nil)
 check("an agent with no item shows a dash", "—", Board(oddFile, now: oddFile.updatedAt).workers[0].task)
 
+func logo(_ width: CGFloat, _ height: CGFloat, screen: CGFloat = 1500) -> [CGFloat] {
+    let size = LogoSize.fit(CGSize(width: width, height: height), height: 100, screenWidth: screen)
+    return [size.width, size.height]
+}
+check("logo: a square one is as tall as the clock", [100, 100], logo(1024, 1024))
+check("logo: a small one grows to the clock's height", [200, 100], logo(32, 16))
+check("logo: a tall one keeps its shape", [50, 100], logo(50, 100))
+check("logo: a very wide one gets lower, and keeps its shape", [300, 30], logo(1000, 100))
+check("logo: a narrow display makes it smaller", [80, 80], logo(64, 64, screen: 400))
+check("logo: a picture with no size draws nothing", [0, 0], logo(0, 10))
+
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)
