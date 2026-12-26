@@ -1,5 +1,7 @@
 # Jig Screen
 
+[![Checks](https://github.com/HammaRidgeVentures/jig-ui-macos/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/HammaRidgeVentures/jig-ui-macos/actions/workflows/check.yml)
+
 **See what your Claude Code agents are doing, from across the room.** Jig Screen is a free menu bar
 app for macOS. When you walk away, it covers every display with a clock and a panel: which sessions
 are blocked on you, which work, and which are done.
@@ -7,6 +9,12 @@ are blocked on you, which work, and which are done.
 [![Four sessions run, the Mac goes idle, and the screen shows that one session needs you](docs/jig-screen.gif)](docs/jig-screen.mp4)
 
 *The sessions are made up. The screen is the app itself. [See it sharper, as a video](docs/jig-screen.mp4).*
+
+```bash
+brew install hammaridgeventures/tap/jig-screen && brew services start jig-screen
+```
+
+It builds in about a minute. [More on the install](#install), and [how to remove it](#uninstall).
 
 - **No setup.** It asks Claude Code for its own sessions, in the terminal and in the desktop app. There
   is no plugin to add and no hook to write.
