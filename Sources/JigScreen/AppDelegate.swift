@@ -35,8 +35,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if arguments.contains("--check-menu") {
             // A smoke test: build the menu once, print its rows, and quit.
             menuNeedsUpdate(menu)
-            for row in menu.items { print(row.isSeparatorItem ? "---" : row.title, row.submenu.map { "(\($0.items.count) choices)" } ?? "") }
+            for row in menu.items { print(row.isSeparatorItem ? "---" : row.title, row.submenu.map { "(\($0.items.count) choices)" + ($0.items.first { $0.state == .on }.map { ": \($0.title)" } ?? "") } ?? "") }
             exit(0)
+        }
+
+        if arguments.contains("--status") {
+            // What the app reads from its source, in one line. For a check, and for a bug report.
+            store.$status.compactMap { $0 }.sink { status in
+                let board = Board(status, now: Date())
+                print("\(Settings.shared.source.label): \(board.blocked.count) blocked, \(board.workers.count) working, \(board.finished.count) done")
+                exit(0)
+            }.store(in: &watching)
+            store.$problem.compactMap { $0 }.sink { print("\(Settings.shared.source.label): \($0)"); exit(1) }.store(in: &watching)
+            store.refresh()
+            return
         }
 
         monitor.isShowing = { [weak self] in self?.saver.isShowing ?? false }
@@ -87,6 +99,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let crowd = action("Sample data, 12 agents", #selector(pickCrowd))
         crowd.state = settings.source == .crowd ? .on : .off
         source.addItem(crowd)
+        let claude = action("Claude Code on this Mac", #selector(pickClaude))
+        claude.state = settings.source == .claude ? .on : .off
+        source.addItem(claude)
         let jig = action("Jig on this Mac", #selector(pickJig))
         jig.state = settings.source == .jig ? .on : .off
         source.addItem(jig)
@@ -101,6 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         url.state = urlOn ? .on : .off
         source.addItem(url)
         menu.addItem(submenu("Data source", source, detail: settings.source.label))
+        if !JigTool.isHere { menu.addItem(action("What is Jig?…", #selector(aboutJig))) }
 
         let background = NSMenu()
         for color in Settings.colors {
@@ -174,6 +190,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         saver.show(idleSince: Date().addingTimeInterval(-TimeInterval(settings.idleMinutes * 60)))
     }
 
+    /// Jig's page in the store: its repo is open to buyers only.
+    @objc private func aboutJig() { NSWorkspace.shared.open(URL(string: "https://hammaridge.gumroad.com/l/jig")!) }
+
     @objc private func openInbox() { InboxWindow.show(store) }
 
     /// The hot key shows the screen, or closes it.
@@ -235,6 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func pickIdle(_ sender: NSMenuItem) { settings.idleMinutes = sender.tag }
     @objc private func pickSample() { settings.source = .sample; store.refresh() }
     @objc private func pickCrowd() { settings.source = .crowd; store.refresh() }
+    @objc private func pickClaude() { settings.source = .claude; store.refresh() }
     @objc private func pickJig() { settings.source = .jig; store.refresh() }
 
     @objc private func pickFile() {

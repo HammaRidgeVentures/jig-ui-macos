@@ -7,6 +7,8 @@ enum DataSource: Equatable {
     case sample
     /// The sample with 12 agents at work, to see the screen with a full house.
     case crowd
+    /// This Mac's own Claude Code: the app asks it for its sessions.
+    case claude
     /// This Mac's own Jig: the app runs `jig status --json`.
     case jig
     case file(String)
@@ -16,6 +18,7 @@ enum DataSource: Equatable {
         switch self {
         case .sample: return "Sample data"
         case .crowd: return "Sample data, 12 agents"
+        case .claude: return "Claude Code on this Mac"
         case .jig: return "Jig on this Mac"
         case .file(let path): return (path as NSString).lastPathComponent
         case .url(let url): return url
@@ -63,11 +66,14 @@ final class Settings: ObservableObject {
         let minutes = defaults.integer(forKey: "idleMinutes")
         idleMinutes = minutes > 0 ? minutes : 5
         switch (defaults.string(forKey: "sourceKind"), defaults.string(forKey: "sourceValue")) {
+        case ("sample", _): source = .sample
+        case ("claude", _): source = .claude
         case ("jig", _): source = .jig
         case ("crowd", _): source = .crowd
         case ("file", let path?): source = .file(path)
         case ("url", let url?): source = .url(url)
-        default: source = .sample
+        // Nobody picked one yet: this Mac's own agents, when it has any.
+        default: source = JigTool.isHere ? .jig : ClaudeTool.isHere ? .claude : .sample
         }
         background = BackgroundKind(rawValue: defaults.string(forKey: "background") ?? "") ?? .solid
         solidColor = defaults.string(forKey: "solidColor") ?? "000000"
@@ -100,6 +106,7 @@ final class Settings: ObservableObject {
     private func saveSource() {
         switch source {
         case .sample: defaults.set("sample", forKey: "sourceKind"); defaults.removeObject(forKey: "sourceValue")
+        case .claude: defaults.set("claude", forKey: "sourceKind"); defaults.removeObject(forKey: "sourceValue")
         case .jig: defaults.set("jig", forKey: "sourceKind"); defaults.removeObject(forKey: "sourceValue")
         case .crowd: defaults.set("crowd", forKey: "sourceKind"); defaults.removeObject(forKey: "sourceValue")
         case .file(let path): defaults.set("file", forKey: "sourceKind"); defaults.set(path, forKey: "sourceValue")

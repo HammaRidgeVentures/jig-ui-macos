@@ -7,6 +7,12 @@ func check<T: Equatable>(_ name: String, _ want: T, _ got: T) {
     if want == got { passed += 1 } else { failed += 1; print("FAIL \(name)\n  want: \(want)\n  got:  \(got)") }
 }
 
+extension ClaudeSession {
+    static func one(_ id: String, status: String) -> ClaudeSession {
+        try! ClaudeSession.list(Data(#"[{"sessionId":"\#(id)","status":"\#(status)"}]"#.utf8))[0]
+    }
+}
+
 let data = try Data(contentsOf: URL(fileURLWithPath: "mock/status.json"))
 let file = try StatusFile.decode(data)
 let now = file.updatedAt
@@ -270,6 +276,114 @@ check("logo: a tall one keeps its shape", [50, 100], logo(50, 100))
 check("logo: a very wide one gets lower, and keeps its shape", [300, 30], logo(1000, 100))
 check("logo: a narrow display makes it smaller", [80, 80], logo(64, 64, screen: 400))
 check("logo: a picture with no size draws nothing", [0, 0], logo(0, 10))
+
+// Claude Code's own list of sessions, with no Jig.
+do {
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("jig-screen-check-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: home) }
+    func write(_ path: String, _ text: String) {
+        let file = home.appendingPathComponent(path)
+        try! FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try! Data(text.utf8).write(to: file)
+    }
+    let t = Date(timeIntervalSince1970: 1_800_000_000)
+    func ms(_ secondsAgo: Double) -> Int { Int((t.timeIntervalSince1970 - secondsAgo) * 1000) }
+    func iso(_ secondsAgo: Double) -> String { ISO8601DateFormatter().string(from: t.addingTimeInterval(-secondsAgo)) }
+    func tool(_ name: String, _ ago: Double) -> String {
+        #"{"type":"assistant","timestamp":"\#(iso(ago))","message":{"content":[{"type":"tool_use","name":"\#(name)","input":{}}]}}"# + "\n"
+    }
+    func result(_ ago: Double) -> String {
+        #"{"type":"user","timestamp":"\#(iso(ago))","message":{"content":[{"type":"tool_result","content":"ok"}]}}"# + "\n"
+    }
+    write("code/shop/.git/HEAD", "ref: refs/heads/main")
+    write("code/shop-fix/.git", "gitdir: \(home.path)/code/shop/.git/worktrees/shop-fix\n")
+    let shop = home.path + "/code/shop"
+    check("claude: a repo's subfolder is the repo", "shop", ClaudeReader.project(of: shop + "/src/deep"))
+    check("claude: a git worktree is the repo it came from", "shop", ClaudeReader.project(of: home.path + "/code/shop-fix"))
+    check("claude: Claude Code's own worktree, also once it is gone", "shop", ClaudeReader.project(of: "/gone/shop/.claude/worktrees/calm-fox/src"))
+    check("claude: a folder with no repo is its own name", "notes", ClaudeReader.project(of: "/gone/notes"))
+    check("claude: the home folder", "home", ClaudeReader.project(of: NSHomeDirectory()))
+
+    write("sessions/11.json", #"{"sessionId":"s-work","statusUpdatedAt":\#(ms(60)),"promptedAt":\#(ms(600)),"nameSource":"auto"}"#)
+    write("sessions/12.json", #"{"sessionId":"s-ask","statusUpdatedAt":\#(ms(180)),"nameSource":"derived"}"#)
+    write("sessions/13.json", #"{"sessionId":"s-rest","statusUpdatedAt":\#(ms(900))}"#)
+    write("sessions/16.json", #"{"sessionId":"someone-else","statusUpdatedAt":\#(ms(5))}"#)
+    write("jobs/abcdef12/state.json", #"{"updatedAt":"\#(iso(30 * 86400))"}"#)
+    let mine = "projects/any-folder/s-work.jsonl"
+    write(mine, tool("Read", 130) + result(125) + tool("Edit", 20) + result(15) + tool("Bash", 5))
+    write("projects/any-folder/s-rest.jsonl", tool("Edit", 950) + result(940))
+    let json = """
+    [{"sessionId":"s-work","pid":11,"cwd":"\(shop)","kind":"interactive","name":"Fix the cart","startedAt":\(ms(9000)),"status":"busy"},
+     {"sessionId":"s-ask","pid":12,"cwd":"\(shop)","kind":"interactive","name":"shop-3f","startedAt":\(ms(8000)),"status":"waiting","waitingFor":"permission prompt"},
+     {"sessionId":"s-rest","pid":13,"cwd":"/gone/docs","name":"Tidy the guide","startedAt":\(ms(7000)),"status":"idle"},
+     {"sessionId":"s-new","pid":14,"cwd":"/gone/docs","name":"docs-1a","startedAt":\(ms(10)),"status":"idle"},
+     {"sessionId":"abcdef12-1","cwd":"/gone/docs","kind":"background","name":"Old job","startedAt":\(ms(31 * 86400)),"state":"blocked"},
+     {"sessionId":"s-job","cwd":"/gone/docs","kind":"background","name":"New job","startedAt":\(ms(3600)),"state":"blocked"},
+     {"sessionId":"s-lost","pid":16,"cwd":"/gone/docs","name":"Long build","startedAt":\(ms(300)),"status":"busy"},
+     {"sessionId":"s-odd","pid":17,"name":"Odd","status":"a word from next year"},
+     {"sessionId":42}, "not a session"]
+    """
+    let list = try ClaudeSession.list(Data(json.utf8))
+    check("claude: an entry in another shape is left out", 8, list.count)
+    let reader = ClaudeReader(home: home)
+    let status = reader.status(list, now: t)
+    let seen = Board(status, now: t)
+    check("claude: at work, stalled or not", ["Fix the cart", "Long build"], seen.workers.map(\.task))
+    check("claude: a waiting session is blocked; one given up long ago is not", ["New job", "New session"], seen.blocked.map(\.title))
+    check("claude: why it waits shows beside the project", "shop · needs your permission", seen.blocked[1].origin)
+    check("claude: how long it waits", t.addingTimeInterval(-180), seen.blocked[1].since)
+    check("claude: at rest is done; one that never ran is not", ["Tidy the guide"], seen.finished.map(\.title))
+    check("claude: there is no queue to count", false, seen.hasQueue)
+    check("claude: work counts from the prompt", t.addingTimeInterval(-600), seen.workers[0].since)
+    check("claude: the tool that runs now", "running a command", seen.workers[0].action)
+    check("claude: another session's file is not read", t.addingTimeInterval(-300), seen.workers[1].heartbeat)
+    check("claude: the calls of the last minutes", 3, reader.history["shop"]?.reduce(0, +))
+    check("claude: the strips are full at the first load", 3, ActivityLog(reader.history, at: t).bars(for: "shop", at: t).reduce(0, +))
+
+    // Background sessions: one between two steps, and the ones that ended.
+    write("jobs/aaaaaaaa/state.json", #"{"updatedAt":"\#(iso(3 * 3600))"}"#)
+    write("jobs/bbbbbbbb/state.json", #"{"updatedAt":"\#(iso(3 * 86400))"}"#)
+    let jobs = try ClaudeSession.list(Data("""
+    [{"sessionId":"loop-1","pid":21,"cwd":"/gone/a","kind":"background","name":"A loop","startedAt":\(ms(9000)),"status":"idle","state":"working"},
+     {"sessionId":"loop-2","cwd":"/gone/b","kind":"background","name":"Waits for a build","startedAt":\(ms(9000)),"state":"working"},
+     {"sessionId":"aaaaaaaa-1","cwd":"/gone/c","kind":"background","name":"Done today","startedAt":\(ms(5 * 86400)),"state":"done"},
+     {"sessionId":"bbbbbbbb-1","cwd":"/gone/c","kind":"background","name":"Done last week","startedAt":\(ms(5 * 86400)),"state":"done"},
+     {"sessionId":"aaaaaaaa-2","cwd":"/gone/c","kind":"background","name":"Failed today","startedAt":\(ms(5 * 86400)),"state":"failed"},
+     {"sessionId":"bbbbbbbb-2","cwd":"/gone/c","kind":"background","name":"Failed last week","startedAt":\(ms(5 * 86400)),"state":"failed"},
+     {"sessionId":"s-stop","cwd":"/gone/c","kind":"background","name":"Stopped","startedAt":\(ms(60)),"state":"stopped"}]
+    """.utf8))
+    let ran = Board(ClaudeReader(home: home).status(jobs, now: t), now: t)
+    check("claude: a session between two steps is not stalled", [false, false], ran.workers.map(\.stalled))
+    check("claude: it counts as running", 2, ran.running)
+    check("claude: a background session that ended today is done", ["Done today"], ran.finished.map(\.title))
+    check("claude: only today's failures count", 1, ran.failed)
+
+    // The next load reads only what was added, and a half-written line waits for its end.
+    let handle = try FileHandle(forWritingTo: home.appendingPathComponent(mine))
+    try handle.seekToEnd()
+    let next = tool("Grep", 1)
+    try handle.write(contentsOf: Data((result(2) + next.prefix(40)).utf8))
+    var again = reader.status(list, now: t)
+    check("claude: a half-written line is not read", 3, again.agents.first { $0.name == "shop" }?.toolCalls)
+    check("claude: a tool that is done leaves it thinking", "", again.agents.first { $0.name == "shop" }?.activity)
+    try handle.write(contentsOf: Data(next.dropFirst(40).utf8))
+    again = reader.status(list, now: t)
+    check("claude: the line is read once it is whole", 4, again.agents.first { $0.name == "shop" }?.toolCalls)
+    check("claude: nothing is counted twice", 4, reader.status(list, now: t).agents.first { $0.name == "shop" }?.toolCalls)
+
+    // The first session of a project ends: the second one keeps its name, and so its strip.
+    let two = [ClaudeSession](list.prefix(2)).map { s -> ClaudeSession in var c = s; c.status = "busy"; return c }
+    check("claude: a second session of a project gets a number", ["shop", "shop 2"], reader.status(two, now: t).agents.map(\.name))
+    check("claude: it keeps its name when the first one ends", ["shop 2"], reader.status([two[1]], now: t).agents.map(\.name))
+
+    // A session that waits for its helper agents is alive.
+    write("projects/any-folder/s-long.jsonl", tool("Agent", 1500))
+    write("projects/any-folder/s-long/subagents/agent-1.jsonl", "{}")
+    let helper = home.appendingPathComponent("projects/any-folder/s-long/subagents/agent-1.jsonl")
+    try FileManager.default.setAttributes([.modificationDate: t.addingTimeInterval(-8)], ofItemAtPath: helper.path)
+    let long = ClaudeSession.one("s-long", status: "busy")
+    check("claude: a session with a helper at work is not stalled", false, Board(reader.status([long], now: t), now: t).workers[0].stalled)
+}
 
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

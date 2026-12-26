@@ -9,6 +9,9 @@ public struct StatusFile: Decodable, Equatable {
     public var fleets: [Fleet]?
     /// What Jig decided in the last 7 days without asking. Nil: an older Jig, which takes no answers.
     public var decided: [Decided]?
+    /// False: the status has sessions only, with no list of issues behind it. The screen then leaves the
+    /// issue counts off. Nil reads as true.
+    public var queue: Bool?
 
     /// The status comes from a Jig that takes answers (0.47.0 or newer): the inbox can show.
     public var hasInbox: Bool { decided != nil }
@@ -28,9 +31,12 @@ public struct StatusFile: Decodable, Equatable {
         public var url: String?
         /// The question that is up on a waiting issue. Nil: none is written there, or an older Jig.
         public var ask: Ask?
+        /// Why a session waits, in a few words: "needs your permission". It shows beside the project.
+        public var reason: String?
 
         public init(id: String, title: String, kind: Kind, state: State, agent: String? = nil, issue: String? = nil,
-                    startedAt: Date? = nil, waitingSince: Date? = nil, completedAt: Date? = nil, url: String? = nil, ask: Ask? = nil) {
+                    startedAt: Date? = nil, waitingSince: Date? = nil, completedAt: Date? = nil, url: String? = nil, ask: Ask? = nil,
+                    reason: String? = nil) {
             self.id = id
             self.title = title
             self.kind = kind
@@ -42,6 +48,7 @@ public struct StatusFile: Decodable, Equatable {
             self.completedAt = completedAt
             self.url = url
             self.ask = ask
+            self.reason = reason
         }
     }
 
@@ -131,12 +138,14 @@ public struct StatusFile: Decodable, Equatable {
         }
     }
 
-    public init(updatedAt: Date, items: [Item], agents: [Agent], fleets: [Fleet]? = nil, decided: [Decided]? = nil) {
+    public init(updatedAt: Date, items: [Item], agents: [Agent], fleets: [Fleet]? = nil, decided: [Decided]? = nil,
+                queue: Bool? = nil) {
         self.updatedAt = updatedAt
         self.items = items
         self.agents = agents
         self.fleets = fleets
         self.decided = decided
+        self.queue = queue
     }
 
     /// A word this app doesn't know reads as `.other`, so a newer writer never breaks the screen.

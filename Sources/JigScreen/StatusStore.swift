@@ -34,9 +34,9 @@ final class StatusStore: ObservableObject {
     }
 
     /// Puts a status in place by hand. A snapshot run uses it.
-    func set(_ file: StatusFile) { took(file, from: .sample) }
+    func set(_ file: StatusFile, history: [String: [Int]]? = nil) { took(file, from: history == nil ? .sample : .claude, history: history) }
 
-    private func took(_ file: StatusFile, from source: DataSource) {
+    private func took(_ file: StatusFile, from source: DataSource, history: [String: [Int]]? = nil) {
         let now = Date()
         // Another source is another set of agents: start the history over.
         if logSource != source {
@@ -44,7 +44,8 @@ final class StatusStore: ObservableObject {
             logSource = source
             if source == .sample || source == .crowd { StatusStore.seed(&log, for: file, at: now) }
         }
-        log.record(file, at: now)
+        // Claude Code's transcripts hold the minutes before the app started too. No need to count here.
+        if let history { log = ActivityLog(history, at: now) } else { log.record(file, at: now) }
         status = file
         problem = nil
     }
@@ -54,11 +55,14 @@ final class StatusStore: ObservableObject {
         loading = true
         let source = Settings.shared.source
         queue.async {
-            let result = Result { try StatusStore.load(source) }
+            let result = Result { () -> (StatusFile, [String: [Int]]?) in
+                if source == .claude { let (file, history) = try ClaudeTool.load(); return (file, history) }
+                return (try StatusStore.load(source), nil)
+            }
             DispatchQueue.main.async {
                 self.loading = false
                 switch result {
-                case .success(let file): self.took(file, from: source)
+                case .success(let (file, history)): self.took(file, from: source, history: history)
                 case .failure(let error): self.problem = StatusStore.words(for: error)
                 }
             }
@@ -82,6 +86,8 @@ final class StatusStore: ObservableObject {
                 throw Problem("not a web address")
             }
             return try StatusFile.decode(fetch(url))
+        case .claude:
+            return try ClaudeTool.load().file
         case .jig:
             return try StatusFile.decode(runJig())
         }
@@ -128,6 +134,39 @@ final class StatusStore: ObservableObject {
                                      lastHeartbeat: now.addingTimeInterval(stalled ? -14 * 60 : -5), activity: "Bash", toolCalls: 0))
             index += 1
         }
+        return copy
+    }
+
+    /// The sample as a Mac with no Jig shows it: the same sessions, with no issues, no fleet and no inbox.
+    static func sessionsOnly(_ file: StatusFile) -> StatusFile {
+        var copy = file
+        copy.agents = file.agents.filter { $0.fleet == nil }
+        let atWork = Set(copy.agents.compactMap(\.currentItemId))
+        copy.items = file.items.filter { $0.id.hasPrefix("session:") || atWork.contains($0.id) }
+        // A session's own item has no issue number to show.
+        for index in copy.items.indices where !copy.items[index].id.hasPrefix("session:") {
+            let id = "session:sample-\(index)", old = copy.items[index].id
+            copy.items[index].id = id
+            for agent in copy.agents.indices where copy.agents[agent].currentItemId == old { copy.agents[agent].currentItemId = id }
+        }
+        // Claude Code names the session and says why it waits. The question itself comes from Jig.
+        var waits = [("Rewrite the install guide", StatusFile.Kind.approval, "needs your permission"),
+                     ("New price page", .question, "asks you a question")]
+        for index in copy.items.indices {
+            copy.items[index].issue = nil
+            if copy.items[index].state == .waitingUser, let wait = waits.popLast() {
+                (copy.items[index].title, copy.items[index].kind, copy.items[index].reason) = wait
+            }
+        }
+        // It says nothing of work that a session left running.
+        for index in copy.agents.indices where copy.agents[index].background == true {
+            copy.agents[index].background = nil
+            copy.agents[index].lastHeartbeat = file.updatedAt
+            copy.agents[index].activity = "Read"
+        }
+        copy.fleets = nil
+        copy.decided = nil
+        copy.queue = false
         return copy
     }
 

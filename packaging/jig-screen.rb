@@ -5,7 +5,7 @@
 # For a new version: tag it, then set `url` and `sha256` here and in the tap.
 #   curl -sL <url> | shasum -a 256
 class JigScreen < Formula
-  desc "Status screen for Jig agents when your Mac is idle"
+  desc "Status screen for your Claude Code sessions when your Mac is idle"
   homepage "https://github.com/HammaRidgeVentures/jig-ui-macos"
   url "https://github.com/HammaRidgeVentures/jig-ui-macos/archive/refs/tags/v0.13.0.tar.gz"
   sha256 "6e9316ab52a3da2eb1a1e5aa2775b9ff437b21f4940602e9f7ec2fe4b11a5fa6"

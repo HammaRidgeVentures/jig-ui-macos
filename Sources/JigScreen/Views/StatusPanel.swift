@@ -202,7 +202,7 @@ struct StatusPanel: View {
 
     private func finished(_ board: Board, show: Int) -> some View {
         VStack(alignment: .leading, spacing: size(8)) {
-            heading("Done · ready to archive", Ink.done)
+            heading(board.hasQueue ? "Done · ready to archive" : "Done · your turn", Ink.done)
             ForEach(board.finished.prefix(show)) { session in
                 HStack(alignment: .firstTextBaseline, spacing: size(8)) {
                     Image(systemName: "checkmark.circle.fill")
@@ -228,11 +228,11 @@ struct StatusPanel: View {
 
     private func footer(_ board: Board) -> some View {
         VStack(alignment: .leading, spacing: size(8)) {
-            HStack(alignment: .top, spacing: size(8)) {
+            if board.hasQueue { HStack(alignment: .top, spacing: size(8)) {
                 link(stat(board.decisions, board.decisions == 1 ? "Decision" : "Decisions", board.decisions > 0 ? Ink.amber : nil))
                 stat(board.queued, "To do", nil)
                 stat(board.shipped, "Shipped today", nil)
-            }
+            } }
             Text("updated \(Elapsed.short(from: board.updatedAt, to: now)) ago" + (board.failed > 0 ? " · \(board.failed) failed" : ""))
                 .font(.system(size: size(14)))
                 .monospacedDigit()

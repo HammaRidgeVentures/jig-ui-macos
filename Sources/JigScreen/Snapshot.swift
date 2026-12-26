@@ -4,9 +4,11 @@ import JigScreenCore
 
 /// Draws the screen into a PNG with no display and no permission. For the README and for checks.
 ///
-///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json] [--photos <folder>] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--inbox]
+///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json|claude] [--no-queue] [--photos <folder>] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--inbox]
 ///
 /// `--clear` empties the waiting list, to show the screen with nothing waiting.
+/// `--source claude` draws this Mac's own Claude Code sessions.
+/// `--no-queue` draws the sample as a Mac with no Jig shows it.
 /// `--agents N` fills the sample until N agents are at work.
 /// `--cpu L` draws the processor line at load L, from 0 to 1.
 /// `--logo F` draws the picture in file F beside the clock.
@@ -32,8 +34,15 @@ enum Snapshot {
         }
         settings.logoPath = value("--logo")
         do {
+            if value("--source") == "claude" {
+                let (file, history) = try ClaudeTool.load()
+                store.set(file, history: history)
+                show(settings, store, size, value, path)
+                return
+            }
             var file = try StatusStore.load(value("--source").map { DataSource.file($0) } ?? .sample)
             if value("--source") != nil { file = file.moved(to: Date()) }
+            if arguments.contains("--no-queue") { file = StatusStore.sessionsOnly(file) }
             if arguments.contains("--clear") {
                 let waits = file.items.filter { $0.state == .waitingUser }
                 let gone = Set(waits.map(\.id)), names = Set(waits.compactMap(\.agent))
@@ -57,6 +66,11 @@ enum Snapshot {
             return
         }
 
+        show(settings, store, size, value, path)
+    }
+
+    private static func show(_ settings: Settings, _ store: StatusStore, _ size: CGSize,
+                             _ value: (String) -> String?, _ path: String) {
         let root = SaverRootView(screenIndex: 0)
             .environmentObject(store)
             .environmentObject(SaverSession(idleSince: Date().addingTimeInterval(-300)))

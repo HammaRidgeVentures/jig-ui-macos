@@ -18,8 +18,11 @@ public struct Board: Equatable {
         /// The issue the session works on, short: "#42". Nil: none.
         public var issue: String?
 
-        /// The small line under the title: its project and its issue, "shop · #42".
-        public var origin: String { [agent.map(Board.project(of:)), issue].compactMap { $0 }.joined(separator: " · ") }
+        /// Why it waits: "needs your permission". Nil: the title says it.
+        public var reason: String?
+
+        /// The small line under the title: its project, its issue and why it waits, "shop · #42".
+        public var origin: String { [agent.map(Board.project(of:)), issue, reason].compactMap { $0 }.joined(separator: " · ") }
     }
 
     /// A session that is done and waits to be archived.
@@ -143,6 +146,8 @@ public struct Board: Equatable {
     /// Issues closed today, by the calendar's day.
     public var shipped: Int
     public var failed: Int
+    /// There is a list of issues behind the sessions, so the panel shows its counts.
+    public var hasQueue: Bool
     public var updatedAt: Date
 
     /// Everything that waits on the owner: the blocked sessions and the issues.
@@ -177,7 +182,7 @@ public struct Board: Equatable {
         let sessionWaits = waits.filter(Board.isSession)
         blocked = sessionWaits.map {
             Wait(id: $0.id, title: $0.title, kind: $0.kind, since: $0.waitingSince, agent: $0.agent,
-                 issue: Board.shortIssue($0.issue))
+                 issue: Board.shortIssue($0.issue), reason: $0.reason)
         }
         decisions = waits.count - sessionWaits.count
 
@@ -211,6 +216,7 @@ public struct Board: Equatable {
 
         queued = status.items.filter { $0.state == .queued }.count
         failed = status.items.filter { $0.state == .failed }.count
+        hasQueue = status.queue ?? true
         updatedAt = status.updatedAt
     }
 
@@ -503,6 +509,11 @@ public struct ActivityLog: Equatable {
         let index = ActivityLog.index(now)
         let total = counts.values.reduce(0) { sum, minutes in sum + (0..<3).reduce(0) { $0 + (minutes[index - $1] ?? 0) } }
         return Int((Double(total) / 3).rounded())
+    }
+
+    /// A history that the source keeps itself: each agent's minutes, oldest first.
+    public init(_ history: [String: [Int]], at now: Date) {
+        for (name, bars) in history { seed(name, bars: bars, at: now) }
     }
 
     /// Puts a history in place for one agent, oldest first. The sample data uses it.
