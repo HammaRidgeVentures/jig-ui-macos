@@ -217,7 +217,7 @@ check("tip: it shows on a Mac with no Jig, while something is blocked", true, no
 check("tip: it never shows with Jig, when off, over Jig's own data, or with nothing blocked", [false, false, false, false],
       [noJig.showsTip(hasJig: true, isOn: true), noJig.showsTip(hasJig: false, isOn: false),
        withJig.showsTip(hasJig: false, isOn: true), calm.showsTip(hasJig: false, isOn: true)])
-check("tip: every link has the three tags the store counts by", true, JigPage.Place.allCases.allSatisfy { place in
+check("tip: every link has the three tags Jig's page counts by", true, JigPage.Place.allCases.allSatisfy { place in
     let tags = URLComponents(url: JigPage.url(from: place), resolvingAgainstBaseURL: false)?.queryItems?.map(\.name) ?? []
     return ["utm_source", "utm_medium", "utm_campaign"].allSatisfy(tags.contains)
 })

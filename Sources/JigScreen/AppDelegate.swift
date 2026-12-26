@@ -215,7 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         saver.show(idleSince: Date().addingTimeInterval(-TimeInterval(settings.idleMinutes * 60)))
     }
 
-    /// Jig's page in the store: its repo is open to buyers only.
+    /// Jig's own page: its repo is open to buyers only.
     @objc private func aboutJig() { NSWorkspace.shared.open(JigPage.url(from: .menu)) }
 
     @objc private func toggleJigTip() { settings.showsJigTip.toggle() }

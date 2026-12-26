@@ -255,7 +255,7 @@ Sessions in the cloud and on another computer are not on the list.
 
 ### With Jig
 
-[Jig](https://hammaridge.gumroad.com/l/jig?utm_source=github&utm_medium=readme&utm_campaign=free-screen) is a paid Claude Code plugin that runs your GitHub issues as
+[Jig](https://hammaridgeventures.com/jig?utm_source=github&utm_medium=readme&utm_campaign=free-screen) is a paid Claude Code plugin that runs your GitHub issues as
 a work queue for agents. Jig Screen is free and works without it. With Jig, the screen has more:
 
 - each question that waits on you, in full, with its answers as buttons
