@@ -148,7 +148,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             background.addItem(item)
         }
         background.addItem(.separator())
-        let photos = action("Photo slideshow", #selector(pickSlideshow))
+        let builtIn = action("Built-in pictures", #selector(pickBuiltIn))
+        builtIn.state = settings.background == .builtIn ? .on : .off
+        background.addItem(builtIn)
+        let photos = action("Your photos", #selector(pickSlideshow))
         photos.state = settings.background == .slideshow ? .on : .off
         background.addItem(photos)
         let folderName = settings.photoFolder.map { ($0 as NSString).lastPathComponent }
@@ -160,8 +163,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.state = settings.secondsPerPhoto == seconds ? .on : .off
             pace.addItem(item)
         }
-        background.addItem(submenu("Each photo stays", pace, detail: "\(settings.secondsPerPhoto) s"))
-        menu.addItem(submenu("Background", background, detail: settings.background == .slideshow ? "Photos" : "Color"))
+        background.addItem(submenu("Each picture stays", pace, detail: "\(settings.secondsPerPhoto) s"))
+        menu.addItem(submenu("Background", background, detail: [.solid: "Color", .builtIn: "Built-in", .slideshow: "Photos"][settings.background] ?? ""))
 
         let logo = NSMenu()
         logo.addItem(action(settings.logoPath == nil ? "Choose a logo…" : "Change the logo…", #selector(pickLogo)))
@@ -321,6 +324,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings.solidColor = hex
         settings.background = .solid
     }
+
+    @objc private func pickBuiltIn() { settings.background = .builtIn }
 
     @objc private func pickSlideshow() {
         if settings.photoFolder == nil { pickFolder() } else { settings.background = .slideshow }

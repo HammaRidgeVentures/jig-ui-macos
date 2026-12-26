@@ -1,13 +1,14 @@
 import CoreImage
 import ImageIO
+import JigScreenCore
 import SwiftUI
 
 /// Photos from one folder, one after another, each with a slow pan and zoom (the Ken Burns effect).
 struct SlideshowBackground: SaverBackground {
+    let kind: BackgroundKind
     let folder: String?
     let seconds: Int
     let fallback: Color
-    var kind: BackgroundKind { .slideshow }
     var needsBacking: Bool { true }
 
     func view(screenIndex: Int, muted: Bool) -> AnyView {

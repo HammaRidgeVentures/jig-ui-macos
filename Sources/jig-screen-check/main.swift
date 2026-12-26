@@ -397,5 +397,10 @@ do {
     check("claude: a session with a helper at work is not stalled", false, Board(reader.status([long], now: t), now: t).workers[0].stalled)
 }
 
+// A new install opens in color. A background the owner picked stays, also one from an older version.
+check("background: a new install starts with the built-in pictures", .builtIn, BackgroundKind.start(saved: nil))
+check("background: a color that was picked stays", .solid, BackgroundKind.start(saved: "solid"))
+check("background: a photo folder that was picked stays", .slideshow, BackgroundKind.start(saved: "slideshow"))
+
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

@@ -4,9 +4,10 @@ import JigScreenCore
 
 /// Draws the screen into a PNG with no display and no permission. For the README and for checks.
 ///
-///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json|claude] [--no-queue] [--photos <folder>] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--inbox]
+///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json|claude] [--no-queue] [--photos <folder> | --new] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--inbox]
 ///
 /// `--clear` empties the waiting list, to show the screen with nothing waiting.
+/// `--new` keeps the background a new install starts with. Without it, the background is black.
 /// `--source claude` draws this Mac's own Claude Code sessions.
 /// `--no-queue` draws the sample as a Mac with no Jig shows it.
 /// `--agents N` fills the sample until N agents are at work.
@@ -29,7 +30,7 @@ enum Snapshot {
         if let photos = value("--photos") {
             settings.photoFolder = photos
             settings.background = .slideshow
-        } else {
+        } else if !arguments.contains("--new") {
             settings.background = .solid
         }
         settings.logoPath = value("--logo")
@@ -79,7 +80,7 @@ enum Snapshot {
             .environmentObject(CPUMeter(fixed: min(1, max(0, value("--cpu").flatMap { Double($0) } ?? 0.38))))
             .environmentObject(settings)
         // Give a photo time to load and fade in.
-        draw(NSHostingView(rootView: root), size: size, to: path, after: value("--photos") == nil ? 1 : 4)
+        draw(NSHostingView(rootView: root), size: size, to: path, after: settings.background == .solid ? 1 : 4)
     }
 
     private static func draw<Content: View>(_ host: NSHostingView<Content>, size: CGSize, to path: String, after seconds: Double) {

@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import JigScreenCore
 
 /// Where the status comes from.
 enum DataSource: Equatable {
@@ -24,10 +25,6 @@ enum DataSource: Equatable {
         case .url(let url): return url
         }
     }
-}
-
-enum BackgroundKind: String {
-    case solid, slideshow
 }
 
 /// The app's settings, kept in UserDefaults.
@@ -78,7 +75,7 @@ final class Settings: ObservableObject {
         // Nobody picked one yet: this Mac's own agents, when it has any.
         default: source = JigTool.isHere ? .jig : ClaudeTool.isHere ? .claude : .sample
         }
-        background = BackgroundKind(rawValue: defaults.string(forKey: "background") ?? "") ?? .solid
+        background = BackgroundKind.start(saved: defaults.string(forKey: "background"))
         solidColor = defaults.string(forKey: "solidColor") ?? "000000"
         photoFolder = defaults.string(forKey: "photoFolder")
         let seconds = defaults.integer(forKey: "secondsPerPhoto")

@@ -20,6 +20,8 @@ rm -rf "build/Jig Screen.app"
 mkdir -p "build/Jig Screen.app/Contents/MacOS" "build/Jig Screen.app/Contents/Resources"
 cp "$bin" "build/Jig Screen.app/Contents/MacOS/JigScreen"
 cp mock/status.json "build/Jig Screen.app/Contents/Resources/mock-status.json"
+# The background a new install starts with.
+cp -R mock/photos "build/Jig Screen.app/Contents/Resources/photos"
 sed "s/@VERSION@/$version/g" scripts/Info.plist >"build/Jig Screen.app/Contents/Info.plist"
 
 # An ad-hoc signature: enough to run on this Mac and to launch at login. It is not notarized.

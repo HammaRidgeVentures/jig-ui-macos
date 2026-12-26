@@ -1,3 +1,4 @@
+import JigScreenCore
 import SwiftUI
 
 /// A background for the screen. To add one: write a type that conforms, and list it in `Backgrounds.all`.
@@ -13,9 +14,17 @@ protocol SaverBackground {
 enum Backgrounds {
     static func all(_ settings: Settings) -> [SaverBackground] {
         [SolidBackground(color: Color(nsColor: NSColor(hex: settings.solidColor))),
-         SlideshowBackground(folder: settings.photoFolder, seconds: settings.secondsPerPhoto,
+         SlideshowBackground(kind: .builtIn, folder: builtInFolder, seconds: settings.secondsPerPhoto,
+                             fallback: Color(nsColor: NSColor(hex: settings.solidColor))),
+         SlideshowBackground(kind: .slideshow, folder: settings.photoFolder, seconds: settings.secondsPerPhoto,
                              fallback: Color(nsColor: NSColor(hex: settings.solidColor)))]
     }
+
+    /// The pictures that ship with the app. A build that is not in an app bundle reads them from the repo.
+    static let builtInFolder: String = {
+        let shipped = Bundle.main.resourceURL?.appendingPathComponent("photos").path
+        return shipped.flatMap { FileManager.default.fileExists(atPath: $0) ? $0 : nil } ?? "mock/photos"
+    }()
 
     static func current(_ settings: Settings) -> SaverBackground {
         let all = all(settings)

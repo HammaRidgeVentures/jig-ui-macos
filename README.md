@@ -22,9 +22,9 @@ It builds in about a minute. [More on the install](#install), and [how to remove
   title and project, so people who walk by can read those. It never shows your messages or your code.
 - **Free and open.** MIT, in Swift, with no outside packages.
 
-It goes through a folder of your own photos, and shows your logo by the clock:
+It starts with these four pictures. Pick a folder of your own photos, and add your logo by the clock:
 
-![The screen over four photos, with a place for your logo by the clock](docs/photos.jpg)
+![The screen over the four built-in pictures, with a place for your logo by the clock](docs/photos.jpg)
 
 When a session needs you, the photo turns gray, so the red stands out. You answer, and the color comes back:
 
@@ -123,7 +123,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 | **Data source** | Where the status comes from. The app picks one at the first start. See below. |
 | **What is Jig?** | Opens Jig's page. It shows on a Mac with no Jig. |
 | **Jig line on the screen** | The small line under the blocked list that says what Jig adds. Turn it off here. It shows on a Mac with no Jig. |
-| **Background** | A solid color, or a slideshow of your photos. |
+| **Background** | The built-in pictures, a slideshow of your own photos, or a solid color. |
 | **Logo** | A picture to the left of the time. You pick the file: PNG, JPEG, SVG or PDF. None at first. |
 | **Hot key** | A key that shows the screen from anywhere, and closes it. You pick it. None at first. |
 | **Hot corner** | A corner of the display. Rest the pointer there and the screen shows. Off at first. |
@@ -295,11 +295,12 @@ Anything can write this file, so the screen can show agents that are not Claude 
 
 ## Backgrounds
 
-- **Solid color.** Four dark colors. A new install starts with one.
-- **Photo slideshow.** Choose a folder. The app shows its photos in a random order, each with a
+- **Built-in pictures.** Four abstract ones, one after another. A new install starts with them.
+- **Solid color.** Four dark colors.
+- **Your photos.** Choose a folder. The app shows its photos in a random order, each with a
   slow pan and zoom (the Ken Burns effect) and a cross-fade. It reads the folders inside it too.
 
-The four photos above are in [`mock/photos`](mock/photos). You can use them.
+The built-in pictures are in [`mock/photos`](mock/photos). You can use them.
 
 Over a photo, the clock and the panel sit on a dark, see-through card. White text on it passes
 WCAG AA contrast (4.5 to 1) on a pure white photo.
