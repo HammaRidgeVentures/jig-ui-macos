@@ -10,8 +10,8 @@ are blocked on you, which work, and which are done.
 
 - **No setup.** It asks Claude Code for its own sessions, in the terminal and in the desktop app. There
   is no plugin to add and no hook to write.
-- **Private.** It runs on your Mac and sends nothing anywhere. It reads tool names and times, never
-  shows your messages, and changes nothing.
+- **Private.** It runs on your Mac, sends nothing anywhere, and changes nothing. It shows each session's
+  title and project, so people who walk by can read those. It never shows your messages or your code.
 - **Free and open.** MIT, in Swift, with no outside packages.
 
 The whole screen, with a question, a permission and a stalled session:
@@ -20,7 +20,7 @@ The whole screen, with a question, a permission and a stalled session:
 
 With 12 agents at work, a project with one agent becomes a cell in a grid:
 
-![The panel with 12 agents](docs/panel-12.png)
+<img src="docs/panel-12.png" width="350" alt="The panel with 12 agents, from sample data">
 
 It is not a real screen saver. An app can't draw over the real one, and the old screen saver
 plug-ins are too buggy on new versions of macOS. So Jig Screen watches the idle time itself, and
@@ -42,19 +42,46 @@ brew services start jig-screen
 ```
 
 Look for the small agent's head in the menu bar. Pick **Open Jig Screen** to see your own sessions.
+No icon? A full menu bar can hide it. Run `jig-screen`, and the screen shows.
 
-Homebrew builds the app on your Mac from this code. That is why it opens with no warning from
-macOS, though it is not notarized. A new Homebrew may ask you to trust the tap first:
-`brew trust --formula hammaridgeventures/tap/jig-screen`.
+Homebrew builds the app on your Mac from this code, in about a minute. That is why it opens with no
+warning from macOS, though it is not notarized.
+
+If Homebrew refuses to load the formula from an untrusted tap, run this, then install again:
+
+```bash
+brew trust --formula hammaridgeventures/tap/jig-screen
+```
 
 ### From the code
 
 ```bash
+git clone https://github.com/HammaRidgeVentures/jig-ui-macos.git
+cd jig-ui-macos
 make install
 ```
 
 That builds `Jig Screen.app`, copies it to `/Applications` and opens it. Use one way or the
-other, not both: two copies are two icons.
+other, not both. Only one copy runs at a time.
+
+### Update
+
+```bash
+brew upgrade jig-screen
+brew services restart jig-screen
+```
+
+From the code: `git pull`, then `make install`.
+
+### Uninstall
+
+```bash
+brew services stop jig-screen
+brew uninstall jig-screen
+```
+
+From the code: turn off **Launch at login**, quit the app, and move `Jig Screen.app` from `/Applications`
+to the Trash. Then turn the macOS screen saver on again.
 
 ## Set up macOS (do this once)
 
@@ -86,7 +113,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 | **Logo** | A picture to the left of the time. You pick the file: PNG, JPEG, SVG or PDF. None at first. |
 | **Hot key** | A key that shows the screen from anywhere, and closes it. You pick it. None at first. |
 | **Hot corner** | A corner of the display. Rest the pointer there and the screen shows. Off at first. |
-| **Launch at login** | Starts Jig Screen when you log in. |
+| **Launch at login** | Starts Jig Screen when you log in. Homebrew's service does that too, so you don't need both. |
 
 The screen does not show by itself while a video, a call or a presentation keeps the display
 awake. The hot key and the hot corner show it anyway. Nothing shows over the lock screen.
@@ -246,51 +273,8 @@ Plain `http` works for a local name, an IP address and a `ts.net` name. Any othe
 
 ### The status file
 
-Anything can write this file. Jig writes it with `jig status --json`. The sample is
-[`mock/status.json`](mock/status.json).
-
-```json
-{
-  "updatedAt": "2026-11-27T19:00:00Z",
-  "items": [
-    { "id": "acme/shop#208", "title": "Fix the cart total", "kind": "task", "state": "working",
-      "agent": "shop", "issue": null, "startedAt": "2026-11-27T18:36:00Z", "waitingSince": null,
-      "completedAt": null }
-  ],
-  "agents": [
-    { "name": "shop", "currentItemId": "acme/shop#208", "lastHeartbeat": "2026-11-27T18:59:48Z",
-      "activity": "Edit", "toolCalls": 212, "background": false }
-  ]
-}
-```
-
-- `kind`: `question`, `approval` or `task`.
-- `state`: `queued`, `working`, `waiting_user`, `done` or `failed`.
-- Every time is ISO 8601. A time that is not known is `null`, or left out.
-- An item is a session when its id starts with `session:`, or when it is a `waiting_user` or
-  `done` item that names an `agent`. Every other item is an issue.
-  - A session's `waiting_user` item shows under **Blocked on you**. An issue's counts in **Decisions**.
-  - A session's `done` item shows under **Done**. An issue's counts in **Shipped today**.
-- An agent whose name is on a `waiting_user` item shows under **Blocked on you**, not under **Working**.
-- An agent's project is its `name` without a number at its end: "shop" and "shop 2" are both in "shop".
-  A fleet worker's project is its run's `repo`.
-- `issue` is optional: the issue a session works on (`"acme/shop#208"`). The panel shows its number.
-- `background` is optional. `true` means the session's turn ended and work it started still runs.
-  The panel shows "background work", and never calls that agent stalled.
-- `ask` is optional: the question on a waiting issue, as `jig ask` writes it. The inbox shows it.
-- `reason` is optional: why a session waits, in a few words ("needs your permission"). It shows beside
-  the project.
-- `queue` is optional, at the top level. `false` says that no list of issues stands behind the sessions.
-  The panel then leaves out the issue counts.
-- `url` is optional: an issue's link. Only an `https` link opens.
-- `decided` is optional: the picks made without asking. Without it, the app shows no inbox.
-- `fleets` is optional: Jig's fleet runs (`jig fleet json`). Each worker has `slot`, `state`,
-  `issue`, `since`, `lastMove`, `lastMoveAt`, `stuck`, `background`, `log` and `claudeLog`. An agent whose
-  `fleet` is `{"run", "slot"}` is that worker's session: it shows once, as the worker.
-  The app reads a log only inside `~/.claude/jig/fleet`, and only a `.log` file.
-- `activity` and `toolCalls` are optional. `activity` is the name of the tool the agent called last
-  (`""` while it thinks). `toolCalls` counts its tool calls so far: the app draws the strip from
-  how much it grows. With neither, the pulse and the strip follow `lastHeartbeat` alone.
+Anything can write this file, so the screen can show agents that are not Claude Code. Its shape is in
+[docs/status-file.md](docs/status-file.md), and a sample is [`mock/status.json`](mock/status.json).
 
 ## Backgrounds
 
@@ -309,11 +293,14 @@ To add a background, write a type that conforms to `SaverBackground` in
 | Command | What it does |
 | --- | --- |
 | `make check` | Runs the checks for the status file and the panel's numbers. |
-| `make snapshot` | Draws the pictures of the screen in `docs/` from the sample data, with no display needed. |
+| `make snapshot` | Draws the pictures in `docs/` from the sample data, with no display needed. |
 | `make film` | Makes the video in `docs/` from made-up sessions. It needs `ffmpeg` and Python's Pillow. |
 | `make app` | Builds `build/Jig Screen.app`. |
 
 The code is SwiftUI in an `NSHostingView`. It has no web view and no outside packages.
+
+Found a bug, or want something? [Open an issue](https://github.com/HammaRidgeVentures/jig-ui-macos/issues).
+For a bug, add what `jig-screen --version` and `jig-screen --status` print, and your macOS version.
 
 - `Sources/JigScreenCore` — the status file's shape, the reader for Claude Code's sessions, and what the
   panel shows from them. No UI.

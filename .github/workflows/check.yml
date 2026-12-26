@@ -1,0 +1,45 @@
+# Builds the app and runs its checks on clean Macs. It uses no secrets.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 15 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel, macos-26]
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift --version
+      - run: make check
+      - run: make app
+      - name: The app answers
+        run: |
+          app="build/Jig Screen.app"
+          test "$("$app/Contents/MacOS/JigScreen" --version)" = "$(cat VERSION)"
+          "$app/Contents/MacOS/JigScreen" --help
+          codesign --verify --strict "$app"
+
+  # The command in the README, on a Mac that never saw the app. It installs the last release, not this commit.
+  install:
+    name: Install with Homebrew
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - run: brew install hammaridgeventures/tap/jig-screen
+      - run: brew test hammaridgeventures/tap/jig-screen
+      - run: jig-screen --status

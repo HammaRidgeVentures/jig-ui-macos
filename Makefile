@@ -10,10 +10,13 @@ install:    ## build it, copy it to /Applications, open it
 check:      ## run the checks
 	swift run jig-screen-check 2>&1 | grep -v "search path"
 
-snapshot:   ## draw the pictures of the screen in docs/, from the sample data
+snapshot:   ## draw the pictures in docs/, from the sample data
 	swift build 2>&1 | grep -v "search path" || true
 	"$$(swift build --show-bin-path)/JigScreen" --snapshot docs/screen.png --no-queue
 	"$$(swift build --show-bin-path)/JigScreen" --snapshot docs/screen-jig.png
+	"$$(swift build --show-bin-path)/JigScreen" --snapshot docs/inbox.png --inbox
+	"$$(swift build --show-bin-path)/JigScreen" --snapshot docs/panel-12.png --no-queue --agents 12
+	sips --cropOffset 360 2150 -c 1400 700 docs/panel-12.png >/dev/null   # the panel only, from a Retina picture
 
 film:       ## make the video of the screen in docs/, from made-up sessions. It needs ffmpeg and Python's Pillow
 	swift build 2>&1 | grep -v "search path" || true

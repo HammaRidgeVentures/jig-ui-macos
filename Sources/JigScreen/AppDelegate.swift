@@ -29,6 +29,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             exit(MenuBarIcon.writeFrames(to: arguments[flag + 1]) ? 0 : 1)
         }
 
+        // One copy is enough. Homebrew's service and "Launch at login" can both start one.
+        if !arguments.contains("--check-menu"), !arguments.contains("--status"), !OneCopy.claim() {
+            FileHandle.standardError.write(Data("Jig Screen runs already. Look for its icon in the menu bar.\n".utf8))
+            exit(0)
+        }
+
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         icon = MenuBarIcon(button: item.button)
         let menu = NSMenu()
@@ -74,6 +80,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         if arguments.contains("--inbox") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.openInbox() } }
         if arguments.contains("--preview") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.preview() } }
+    }
+
+    /// The app was opened again while it runs, from Finder or with `jig-screen`. There is no window to bring
+    /// forward, and a crowded menu bar can hide the icon. So show the screen.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !saver.isShowing { preview() }
+        return false
     }
 
     // MARK: The menu
