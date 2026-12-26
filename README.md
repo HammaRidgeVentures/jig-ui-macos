@@ -6,9 +6,9 @@
 app for macOS. When you walk away, it covers every display with a clock and a panel: which sessions
 are blocked on you, which work, and which are done.
 
-[![Four sessions run, the Mac goes idle, and the screen shows that one session needs you](docs/jig-screen.gif)](docs/jig-screen.mp4)
+[![Four sessions run and the Mac goes idle. The screen comes up over your photos. One session needs you, and the photo turns gray](docs/jig-screen.webp)](docs/jig-screen.mp4)
 
-*The sessions are made up. The screen is the app itself. [See it sharper, as a video](docs/jig-screen.mp4).*
+*The sessions are made up. The clock and the panel are the app itself. [See it sharper, as a video](docs/jig-screen.mp4).*
 
 ```bash
 brew install hammaridgeventures/tap/jig-screen && brew services start jig-screen
@@ -22,9 +22,13 @@ It builds in about a minute. [More on the install](#install), and [how to remove
   title and project, so people who walk by can read those. It never shows your messages or your code.
 - **Free and open.** MIT, in Swift, with no outside packages.
 
-The whole screen, with a question, a permission and a stalled session:
+It goes through a folder of your own photos, and shows your logo by the clock:
 
-![The screen, from sample data](docs/screen.png)
+![The screen over four photos, with a place for your logo by the clock](docs/photos.jpg)
+
+When a session needs you, the photo turns gray, so the red stands out. You answer, and the color comes back:
+
+![The screen with a question, a permission and a stalled session, over a photo that turned gray](docs/screen.png)
 
 With 12 agents at work, a project with one agent becomes a cell in a grid:
 
@@ -291,9 +295,11 @@ Anything can write this file, so the screen can show agents that are not Claude 
 
 ## Backgrounds
 
-- **Solid color.** Four dark colors.
+- **Solid color.** Four dark colors. A new install starts with one.
 - **Photo slideshow.** Choose a folder. The app shows its photos in a random order, each with a
   slow pan and zoom (the Ken Burns effect) and a cross-fade. It reads the folders inside it too.
+
+The four photos above are in [`mock/photos`](mock/photos). You can use them.
 
 Over a photo, the clock and the panel sit on a dark, see-through card. White text on it passes
 WCAG AA contrast (4.5 to 1) on a pure white photo.
@@ -306,8 +312,8 @@ To add a background, write a type that conforms to `SaverBackground` in
 | Command | What it does |
 | --- | --- |
 | `make check` | Runs the checks for the status file and the panel's numbers. |
-| `make snapshot` | Draws the pictures in `docs/` from the sample data, with no display needed. |
-| `make film` | Makes the video in `docs/` from made-up sessions. It needs `ffmpeg` and Python's Pillow. |
+| `make snapshot` | Draws the pictures in `docs/` from the sample data, with no display needed. It needs Python's Pillow. |
+| `make film` | Makes the video in `docs/` from made-up sessions. It needs `ffmpeg`, `img2webp` and Python's Pillow. |
 | `make app` | Builds `build/Jig Screen.app`. |
 
 The code is SwiftUI in an `NSHostingView`. It has no web view and no outside packages.

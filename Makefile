@@ -10,15 +10,11 @@ install:    ## build it, copy it to /Applications, open it
 check:      ## run the checks
 	swift run jig-screen-check 2>&1 | grep -v "search path"
 
-snapshot:   ## draw the pictures in docs/, from the sample data
+snapshot:   ## draw the pictures in docs/, from the sample data and the photos in mock/. It needs Python's Pillow
 	swift build 2>&1 | grep -v "search path" || true
-	"$$(swift build --show-bin-path)/JigScreen" --snapshot docs/screen.png --no-queue
-	"$$(swift build --show-bin-path)/JigScreen" --snapshot docs/screen-jig.png
-	"$$(swift build --show-bin-path)/JigScreen" --snapshot docs/inbox.png --inbox
-	"$$(swift build --show-bin-path)/JigScreen" --snapshot docs/panel-12.png --no-queue --agents 12
-	sips --cropOffset 325 2150 -c 1440 700 docs/panel-12.png >/dev/null   # the panel only, from a Retina picture
+	python3 scripts/pictures.py "$$(swift build --show-bin-path)/JigScreen" docs
 
-film:       ## make the video of the screen in docs/, from made-up sessions. It needs ffmpeg and Python's Pillow
+film:       ## make the video of the screen in docs/, from made-up sessions. It needs ffmpeg, img2webp and Python's Pillow
 	swift build 2>&1 | grep -v "search path" || true
 	rm -rf build/film && mkdir -p build/film
 	"$$(swift build --show-bin-path)/JigScreen" --film build/film

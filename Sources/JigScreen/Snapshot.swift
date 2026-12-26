@@ -71,6 +71,7 @@ enum Snapshot {
 
     private static func show(_ settings: Settings, _ store: StatusStore, _ size: CGSize,
                              _ value: (String) -> String?, _ path: String, hasJig: Bool) {
+        SlideshowModel.loadsGray = store.status?.items.contains { $0.state == .waitingUser } ?? false
         let root = SaverRootView(screenIndex: 0, hasJig: hasJig)
             .environmentObject(store)
             .environmentObject(SaverSession(idleSince: Date().addingTimeInterval(-300)))

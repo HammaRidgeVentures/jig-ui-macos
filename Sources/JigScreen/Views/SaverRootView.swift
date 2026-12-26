@@ -8,6 +8,8 @@ struct SaverRootView: View {
     let screenIndex: Int
     /// Jig is on this Mac, so the screen does not say what Jig adds.
     var hasJig = JigTool.isHere
+    /// Off for the film: its script puts the photos behind the frames.
+    var showsBackground = true
     @EnvironmentObject private var store: StatusStore
     @EnvironmentObject private var session: SaverSession
     @EnvironmentObject private var settings: Settings
@@ -20,7 +22,7 @@ struct SaverRootView: View {
             let background = Backgrounds.current(settings)
             let someoneWaits = store.status?.items.contains { $0.state == .waitingUser } ?? false
             ZStack {
-                background.view(screenIndex: screenIndex, muted: someoneWaits)
+                if showsBackground { background.view(screenIndex: screenIndex, muted: someoneWaits) }
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
                     let now = timeline.date
                     let drift = Drift.offset(at: now)

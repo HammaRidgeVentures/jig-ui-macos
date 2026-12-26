@@ -9,18 +9,20 @@ import JigScreenCore
 ///
 /// It writes one PNG a frame, and `frames.txt` with the second each one belongs to. `scripts/film.py` makes the
 /// video from them. The changes show the way the app shows them: at once.
+/// The frames have no background: the script puts the photos behind them, and moves them as `Slideshow.swift` does.
 enum Film {
     private static var window: NSWindow?
 
-    /// The seconds at which a session needs a permission, another one ends its turn, and the film ends.
-    /// `scripts/film.py` cuts to the same times.
-    private static let blocksAt = 5.0, endsAt = 9.0, length = 15.0
+    /// The seconds at which a session needs a permission, another one ends its turn, the first one gets its answer,
+    /// and the film ends. `scripts/film.py` cuts to the same times.
+    private static let blocksAt = 6.4, endsAt = 10.0, answeredAt = 15.7, length = 20.0
 
     static func run(to folder: String, store: StatusStore) {
         let size = CGSize(width: 1280, height: 800)
         let settings = Settings.shared
-        settings.background = .solid
-        settings.logoPath = nil
+        settings.background = .slideshow      // the clock and the panel get the backing they have over a photo
+        settings.photoFolder = nil
+        settings.logoPath = "mock/your-logo.png"
         try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
 
         let start = Date()
@@ -34,8 +36,12 @@ enum Film {
             history["docs"] = nil
             store.set(story(from: start, blocked: start.addingTimeInterval(blocksAt), done: start.addingTimeInterval(endsAt)), history: history)
         }
+        DispatchQueue.main.asyncAfter(deadline: .now() + answeredAt) {
+            history["shop"] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 4]
+            store.set(story(from: start, blocked: nil, done: start.addingTimeInterval(endsAt)), history: history)
+        }
 
-        let host = NSHostingView(rootView: SaverRootView(screenIndex: 0)
+        let host = NSHostingView(rootView: SaverRootView(screenIndex: 0, hasJig: false, showsBackground: false)
             .environmentObject(store)
             .environmentObject(SaverSession(idleSince: start.addingTimeInterval(-300)))
             .environmentObject(CPUMeter(fixed: 0.34))
@@ -43,6 +49,8 @@ enum Film {
         host.sizingOptions = []
         let frame = NSRect(origin: NSPoint(x: -20_000, y: -20_000), size: size)
         let window = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
         window.contentView = host
         window.setFrame(frame, display: true)
         window.orderFrontRegardless()

@@ -1,5 +1,6 @@
-import SwiftUI
+import CoreImage
 import ImageIO
+import SwiftUI
 
 /// Photos from one folder, one after another, each with a slow pan and zoom (the Ken Burns effect).
 struct SlideshowBackground: SaverBackground {
@@ -45,6 +46,8 @@ final class SlideshowModel: ObservableObject {
     private var timer: Timer?
     private var started = false
     private let queue = DispatchQueue(label: "jig-screen.photos", qos: .userInitiated)
+    /// A picture drawn with no display leaves out the filter that turns the photos gray. So `Snapshot` asks for gray photos.
+    static var loadsGray = false
     static let types: Set<String> = ["jpg", "jpeg", "png", "heic", "heif", "tif", "tiff", "webp", "gif", "bmp"]
 
     func start(folder: String?, seconds: Int, maxPixels: CGFloat) {
@@ -111,7 +114,13 @@ final class SlideshowModel: ObservableObject {
             kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: max(1024, maxPixels),
         ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return loadsGray ? gray(image) : image
+    }
+
+    private static func gray(_ image: CGImage) -> CGImage? {
+        let plain = CIImage(cgImage: image).applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])
+        return CIContext().createCGImage(plain, from: plain.extent)
     }
 }
 
