@@ -6,6 +6,8 @@ import JigScreenCore
 /// and the processor line along the bottom edge.
 struct SaverRootView: View {
     let screenIndex: Int
+    /// Jig is on this Mac, so the screen does not say what Jig adds.
+    var hasJig = JigTool.isHere
     @EnvironmentObject private var store: StatusStore
     @EnvironmentObject private var session: SaverSession
     @EnvironmentObject private var settings: Settings
@@ -22,14 +24,17 @@ struct SaverRootView: View {
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
                     let now = timeline.date
                     let drift = Drift.offset(at: now)
+                    let board = store.status.map { Board($0, now: now) }
+                    let tip = board?.showsTip(hasJig: hasJig, isOn: settings.showsJigTip) ?? false
                     ZStack {
                         ClockView(now: now, logo: settings.logo, screenWidth: geo.size.width, scale: scale, backed: background.needsBacking)
                             .offset(drift)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        StatusPanel(board: store.status.map { Board($0, now: now) },
+                        StatusPanel(board: board,
                                     log: store.log, problem: store.problem, now: now, scale: scale, backed: background.needsBacking,
                                     room: Board.Layout.room(height: geo.size.height, scale: scale),
-                                    openInbox: store.status?.hasInbox == true ? session.openInbox : nil, showLog: session.showLog)
+                                    openInbox: store.status?.hasInbox == true ? session.openInbox : nil, showLog: session.showLog,
+                                    aboutJig: tip ? session.aboutJig : nil)
                             .offset(x: -drift.width, y: -drift.height)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     }

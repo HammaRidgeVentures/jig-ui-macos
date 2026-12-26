@@ -2,8 +2,8 @@
 # the tap, HammaRidgeVentures/homebrew-tap, as Formula/jig-screen.rb.
 #
 # It builds from source, so the app needs no Apple notarizing.
-# For a new version: tag it, then set `url` and `sha256` here and in the tap.
-#   curl -sL <url> | shasum -a 256
+# For a new version, set VERSION and commit, then run `make release`. It writes `url` and `sha256` here and in the tap.
+# The source comes from a file on the release, not from GitHub's archive link: GitHub counts a release file's downloads.
 class JigScreen < Formula
   desc "Status screen for your Claude Code sessions when your Mac is idle"
   homepage "https://github.com/HammaRidgeVentures/jig-ui-macos"

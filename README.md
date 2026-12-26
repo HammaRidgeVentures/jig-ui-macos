@@ -107,6 +107,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 - Click anywhere, or press any key, to close the screen.
 - With Jig, click the **Blocked on you** list, or **Decisions**, to see what waits on you and answer it.
 - With Jig, click a fleet worker to open its log in a window of its own.
+- With no Jig, one small line under the blocked list says what Jig adds. A click on it opens Jig's page.
 
 ## The menu
 
@@ -117,6 +118,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 | **Start after** | How long the Mac is idle before the screen shows. 5 minutes at first. |
 | **Data source** | Where the status comes from. The app picks one at the first start. See below. |
 | **What is Jig?** | Opens Jig's page. It shows on a Mac with no Jig. |
+| **Jig line on the screen** | The small line under the blocked list that says what Jig adds. Turn it off here. It shows on a Mac with no Jig. |
 | **Background** | A solid color, or a slideshow of your photos. |
 | **Logo** | A picture to the left of the time. You pick the file: PNG, JPEG, SVG or PDF. None at first. |
 | **Hot key** | A key that shows the screen from anywhere, and closes it. You pick it. None at first. |
@@ -243,7 +245,7 @@ Sessions in the cloud and on another computer are not on the list.
 
 ### With Jig
 
-[Jig](https://hammaridge.gumroad.com/l/jig) is a paid Claude Code plugin that runs your GitHub issues as
+[Jig](https://hammaridge.gumroad.com/l/jig?utm_source=github&utm_medium=readme&utm_campaign=free-screen) is a paid Claude Code plugin that runs your GitHub issues as
 a work queue for agents. Jig Screen is free and works without it. With Jig, the screen has more:
 
 - each question that waits on you, in full, with its answers as buttons
@@ -252,6 +254,9 @@ a work queue for agents. Jig Screen is free and works without it. With Jig, the 
 - fleet workers and their logs
 
 ![The screen with Jig, from sample data](docs/screen-jig.png)
+
+The links to Jig's page, here and in the app, say which link you clicked, so we can count them. The app itself
+sends nothing: your browser opens the page.
 
 **Jig on this Mac** needs Jig 0.14.1 or newer. It shows the repos on your queue band
 (`band_repos` in `~/.claude/jig.json`).

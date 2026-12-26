@@ -16,15 +16,22 @@ struct StatusPanel: View {
     var openInbox: (() -> Void)? = nil
     /// A click on a fleet worker shows its log. Nil: a row is no link.
     var showLog: ((Board.Worker) -> Void)? = nil
+    /// A click on the line that says what Jig adds opens Jig's page. Nil: the line does not show.
+    var aboutJig: (() -> Void)? = nil
 
     private func size(_ points: CGFloat) -> CGFloat { points * scale }
 
     var body: some View {
         VStack(alignment: .leading, spacing: size(16)) {
             if let board {
-                let layout = board.layout(room: room)
+                let layout = board.layout(room: room, tip: aboutJig != nil)
                 counts(board)
-                if layout.blocked > 0 { link(blocked(board, show: layout.blocked)) }
+                if layout.blocked > 0 {
+                    VStack(alignment: .leading, spacing: size(9)) {
+                        link(blocked(board, show: layout.blocked), to: openInbox)
+                        if let aboutJig { link(tip, to: aboutJig) }
+                    }
+                }
                 rule
                 working(board, layout: layout)
                 if layout.finished > 0 {
@@ -67,13 +74,13 @@ struct StatusPanel: View {
             .foregroundStyle(Ink.secondary)
     }
 
-    /// What waits on the owner opens the inbox on a click.
+    /// A part of the panel that does something on a click. Nil: it is no link.
     @ViewBuilder
-    private func link<Content: View>(_ view: Content) -> some View {
-        if let openInbox {
+    private func link<Content: View>(_ view: Content, to open: (() -> Void)?) -> some View {
+        if let open {
             view
                 .contentShape(Rectangle())
-                .onTapGesture { openInbox() }
+                .onTapGesture { open() }
                 .onHover { inside in inside ? NSCursor.pointingHand.push() : NSCursor.pop() }
         } else {
             view
@@ -123,6 +130,15 @@ struct StatusPanel: View {
             }
             if board.blocked.count > show { more(board.blocked.count - show) }
         }
+    }
+
+    /// What Jig adds to the list above it. It names only what is true of every row: a permission prompt
+    /// gets no answer buttons from Jig, so the line does not promise them.
+    private var tip: some View {
+        Text("With Jig, the question itself shows here ›")
+            .font(.system(size: size(13), weight: .medium))
+            .foregroundStyle(Ink.label)
+            .lineLimit(1)
     }
 
     // MARK: Working
@@ -229,7 +245,7 @@ struct StatusPanel: View {
     private func footer(_ board: Board) -> some View {
         VStack(alignment: .leading, spacing: size(8)) {
             if board.hasQueue { HStack(alignment: .top, spacing: size(8)) {
-                link(stat(board.decisions, board.decisions == 1 ? "Decision" : "Decisions", board.decisions > 0 ? Ink.amber : nil))
+                link(stat(board.decisions, board.decisions == 1 ? "Decision" : "Decisions", board.decisions > 0 ? Ink.amber : nil), to: openInbox)
                 stat(board.queued, "To do", nil)
                 stat(board.shipped, "Shipped today", nil)
             } }

@@ -55,6 +55,9 @@ final class Settings: ObservableObject {
     @Published var hotKey: HotKey? { didSet { saveHotKey() } }
     @Published var hotCorner: Corner { didSet { defaults.set(hotCorner.rawValue, forKey: "hotCorner") } }
 
+    /// The line under the blocked list that says what Jig adds. It never shows on a Mac with Jig.
+    @Published var showsJigTip: Bool { didSet { defaults.set(showsJigTip, forKey: "showsJigTip") } }
+
     static let idleChoices = [1, 2, 5, 10, 15, 30]
     static let photoChoices = [8, 12, 20, 30, 60]
     /// The solid colors on offer: a name and its hex value.
@@ -88,6 +91,7 @@ final class Settings: ObservableObject {
             hotKey = nil
         }
         hotCorner = Corner(rawValue: defaults.string(forKey: "hotCorner") ?? "") ?? .off
+        showsJigTip = defaults.object(forKey: "showsJigTip") as? Bool ?? true
     }
 
     /// Reads the logo's file again, so a changed picture shows.

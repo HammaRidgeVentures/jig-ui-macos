@@ -15,6 +15,8 @@ final class SaverSession: ObservableObject {
     var openInbox: () -> Void = {}
     /// Closes the screen and shows a fleet worker's log.
     var showLog: (Board.Worker) -> Void = { _ in }
+    /// Closes the screen and opens Jig's page.
+    var aboutJig: () -> Void = {}
     init(idleSince: Date) { self.idleSince = idleSince }
 }
 
@@ -71,6 +73,10 @@ final class SaverController {
         session.showLog = { [weak self] worker in
             self?.dismiss("a worker's log")
             LogWindow.show(worker)
+        }
+        session.aboutJig = { [weak self] in
+            self?.dismiss("Jig's page")
+            NSWorkspace.shared.open(JigPage.url(from: .blocked))
         }
         self.session = session
         modifiers = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)

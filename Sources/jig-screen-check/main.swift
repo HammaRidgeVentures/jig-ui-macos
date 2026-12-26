@@ -209,6 +209,18 @@ check("layout: compact shows up to sixteen", 16, Board.Density.compact.limit)
 check("layout: four agents of one project keep full rows beside three blocked and one done", layout(3, .full, 4, 1), crowd(4, blocked: 3, done: 1, together: true))
 check("layout: eight of one project keep the done list beside three blocked", layout(3, .medium, 8, 1), crowd(8, blocked: 3, done: 2, together: true))
 check("layout: more of one project than the room holds are cut", layout(3, .compact, 10, 0), crowd(14, blocked: 4, together: true))
+// The line that says what Jig adds.
+let noJig = Board(StatusFile(updatedAt: now, items: [.init(id: "session:w", title: "Fix it", kind: .question, state: .waitingUser)], agents: [], queue: false), now: now)
+let withJig = Board(StatusFile(updatedAt: now, items: [.init(id: "session:w", title: "Fix it", kind: .question, state: .waitingUser)], agents: []), now: now)
+let calm = Board(StatusFile(updatedAt: now, items: [], agents: [], queue: false), now: now)
+check("tip: it shows on a Mac with no Jig, while something is blocked", true, noJig.showsTip(hasJig: false, isOn: true))
+check("tip: it never shows with Jig, when off, over Jig's own data, or with nothing blocked", [false, false, false, false],
+      [noJig.showsTip(hasJig: true, isOn: true), noJig.showsTip(hasJig: false, isOn: false),
+       withJig.showsTip(hasJig: false, isOn: true), calm.showsTip(hasJig: false, isOn: true)])
+check("tip: every link has the three tags the store counts by", true, JigPage.Place.allCases.allSatisfy { place in
+    let tags = URLComponents(url: JigPage.url(from: place), resolvingAgainstBaseURL: false)?.queryItems?.map(\.name) ?? []
+    return ["utm_source", "utm_medium", "utm_campaign"].allSatisfy(tags.contains)
+})
 check("layout: the room on a display 900 points high", 647, Int(Board.Layout.room(height: 900, scale: 900.0 / 980)))
 let eight = Board(StatusFile(updatedAt: now, items: (0..<2).map { .init(id: "session:w\($0)", title: "?", kind: .question, state: .waitingUser) },
                              agents: (0..<8).map { .init(name: "a\($0)", lastHeartbeat: now) }), now: now)

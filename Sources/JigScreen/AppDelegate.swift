@@ -133,7 +133,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         url.state = urlOn ? .on : .off
         source.addItem(url)
         menu.addItem(submenu("Data source", source, detail: settings.source.label))
-        if !JigTool.isHere { menu.addItem(action("What is Jig?…", #selector(aboutJig))) }
+        if !JigTool.isHere {
+            menu.addItem(action("What is Jig?…", #selector(aboutJig)))
+            let tip = action("Jig line on the screen", #selector(toggleJigTip))
+            tip.state = settings.showsJigTip ? .on : .off
+            menu.addItem(tip)
+        }
 
         let background = NSMenu()
         for color in Settings.colors {
@@ -208,7 +213,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Jig's page in the store: its repo is open to buyers only.
-    @objc private func aboutJig() { NSWorkspace.shared.open(URL(string: "https://hammaridge.gumroad.com/l/jig")!) }
+    @objc private func aboutJig() { NSWorkspace.shared.open(JigPage.url(from: .menu)) }
+
+    @objc private func toggleJigTip() { settings.showsJigTip.toggle() }
 
     @objc private func openInbox() { InboxWindow.show(store) }
 

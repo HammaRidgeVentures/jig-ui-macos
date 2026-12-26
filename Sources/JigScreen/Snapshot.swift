@@ -37,7 +37,7 @@ enum Snapshot {
             if value("--source") == "claude" {
                 let (file, history) = try ClaudeTool.load()
                 store.set(file, history: history)
-                show(settings, store, size, value, path)
+                show(settings, store, size, value, path, hasJig: JigTool.isHere)
                 return
             }
             var file = try StatusStore.load(value("--source").map { DataSource.file($0) } ?? .sample)
@@ -66,12 +66,12 @@ enum Snapshot {
             return
         }
 
-        show(settings, store, size, value, path)
+        show(settings, store, size, value, path, hasJig: JigTool.isHere && !arguments.contains("--no-queue"))
     }
 
     private static func show(_ settings: Settings, _ store: StatusStore, _ size: CGSize,
-                             _ value: (String) -> String?, _ path: String) {
-        let root = SaverRootView(screenIndex: 0)
+                             _ value: (String) -> String?, _ path: String, hasJig: Bool) {
+        let root = SaverRootView(screenIndex: 0, hasJig: hasJig)
             .environmentObject(store)
             .environmentObject(SaverSession(idleSince: Date().addingTimeInterval(-300)))
             // A fixed value, so the picture is the same on every run.

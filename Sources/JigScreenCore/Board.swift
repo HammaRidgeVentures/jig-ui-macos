@@ -361,14 +361,22 @@ public struct Board: Equatable {
         static let gridRow = 41.0
         static let finishedRow = 29.0
         static let moreLine = 24.0
+        /// The line under the blocked list that says what Jig adds.
+        static let tip = 25.0
     }
 
-    public func layout(room: Double = Layout.room) -> Layout {
+    /// True when the line that says what Jig adds shows: on a Mac with no Jig, while something is
+    /// blocked, unless the owner turned it off.
+    public func showsTip(hasJig: Bool, isOn: Bool) -> Bool { isOn && !hasJig && !hasQueue && !blocked.isEmpty }
+
+    /// `tip`: the line that says what Jig adds shows under the blocked list.
+    public func layout(room: Double = Layout.room, tip: Bool = false) -> Layout {
         let shownBlocked = min(3, blocked.count)
         var room = room
         if shownBlocked > 0 {
             room -= Layout.blockedHeading + Double(shownBlocked) * Layout.blockedRow
             if blocked.count > shownBlocked { room -= Layout.moreLine }
+            if tip { room -= Layout.tip }
         }
         room -= Layout.heading  // "Working" always shows, with a line when nobody works.
 
