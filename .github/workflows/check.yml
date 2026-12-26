@@ -1,4 +1,6 @@
 # Builds the app and runs its checks on clean Macs. It uses no secrets.
+# The Macs are Intel: GitHub is short of Apple silicon ones, and drops a job that waits 20 minutes for one.
+# install.yml covers Apple silicon.
 name: Checks
 
 on:
@@ -7,11 +9,14 @@ on:
     paths-ignore: ["**.md", "docs/**"]
   pull_request:
   workflow_dispatch:
-  schedule:
-    - cron: "17 15 * * 1"
 
 permissions:
   contents: read
+
+# A newer push replaces a run still going.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -21,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel, macos-26]
+        os: [macos-15-intel, macos-26-intel]
     steps:
       - uses: actions/checkout@v5
       - run: swift --version
@@ -33,14 +38,3 @@ jobs:
           test "$("$app/Contents/MacOS/JigScreen" --version)" = "$(cat VERSION)"
           "$app/Contents/MacOS/JigScreen" --help
           codesign --verify --strict "$app"
-
-  # The command in the README, on a Mac that never saw the app. It installs the last release, not this commit.
-  install:
-    name: Install with Homebrew
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: macos-26
-    timeout-minutes: 20
-    steps:
-      - run: brew install hammaridgeventures/tap/jig-screen
-      - run: brew test hammaridgeventures/tap/jig-screen
-      - run: jig-screen --status

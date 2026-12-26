@@ -1,0 +1,21 @@
+# Runs the install command in the README on a Mac that never saw the app: once a week, and by hand after a release.
+# It installs the last release, not the newest commit.
+name: Install
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 15 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    name: Install with Homebrew
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - run: brew install hammaridgeventures/tap/jig-screen
+      - run: brew test hammaridgeventures/tap/jig-screen
+      - run: jig-screen --status
