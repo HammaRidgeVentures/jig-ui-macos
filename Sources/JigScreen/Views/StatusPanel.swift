@@ -39,7 +39,7 @@ struct StatusPanel: View {
                     finished(board, show: layout.finished)
                 }
                 rule
-                footer(board)
+                footer(board, show: layout.repos)
             } else {
                 Text(problem == nil ? "Reading the status…" : "No status yet")
                     .font(.system(size: size(20), weight: .semibold))
@@ -68,8 +68,8 @@ struct StatusPanel: View {
             .foregroundStyle(color)
     }
 
-    private func more(_ count: Int) -> some View {
-        Text("+ \(count) more")
+    private func more(_ count: Int, _ what: String? = nil) -> some View {
+        Text("+ \(count) more\(what.map { " \($0)" } ?? "")")
             .font(.system(size: size(15), weight: .medium))
             .foregroundStyle(Ink.secondary)
     }
@@ -181,7 +181,29 @@ struct StatusPanel: View {
                 ForEach(groups) { group in named(group, density) }
             }
             if board.workers.count > shown { more(board.workers.count - shown) }
+            ForEach(board.fleets.prefix(Board.Layout.fleetLimit)) { fleet in line(fleet) }
+            if board.fleets.count > Board.Layout.fleetLimit { more(board.fleets.count - Board.Layout.fleetLimit, "fleets") }
         }
+    }
+
+    /// One fleet: where it runs, how many of its slots are at work, and how many are empty.
+    /// The empty ones turn amber when that is time lost.
+    private func line(_ fleet: Board.FleetLine) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: size(8)) {
+            Text("🚢 \(fleet.name)\(fleet.host.map { " · \($0)" } ?? "")")
+                .foregroundStyle(Ink.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 0)
+            (Text("\(fleet.working)/\(fleet.width)").foregroundColor(Ink.secondary)
+                + Text(fleet.empty > 0 ? " · " : "").foregroundColor(Ink.label)
+                + Text(fleet.empty > 0 ? "\(fleet.empty) empty" : "")
+                    .foregroundColor(fleet.losesTime(at: now) ? Ink.amber : Ink.label)
+                + Text(fleet.stopping ? " · stopping" : "").foregroundColor(Ink.label))
+                .monospacedDigit()
+                .fixedSize()
+        }
+        .font(.system(size: size(14), weight: .medium))
     }
 
     /// A project's name, once, with a row for each of its agents under it.
@@ -242,18 +264,57 @@ struct StatusPanel: View {
 
     // MARK: Footer: the issues outside the sessions
 
-    private func footer(_ board: Board) -> some View {
+    private func footer(_ board: Board, show: Int) -> some View {
         VStack(alignment: .leading, spacing: size(8)) {
             if board.hasQueue { HStack(alignment: .top, spacing: size(8)) {
                 link(stat(board.decisions, board.decisions == 1 ? "Decision" : "Decisions", board.decisions > 0 ? Ink.amber : nil), to: openInbox)
                 stat(board.queued, "To do", nil)
                 stat(board.shipped, "Shipped today", nil)
             } }
+            if show > 0 {
+                VStack(alignment: .leading, spacing: size(5)) {
+                    ForEach(board.repos.prefix(show)) { repo in row(repo) }
+                    if board.repos.count > show {
+                        Text("+ \(board.repos.count - show) more")
+                            .font(.system(size: size(14), weight: .medium))
+                            .foregroundStyle(Ink.label)
+                    }
+                }
+            }
             Text("updated \(Elapsed.short(from: board.updatedAt, to: now)) ago" + (board.failed > 0 ? " · \(board.failed) failed" : ""))
                 .font(.system(size: size(14)))
                 .monospacedDigit()
                 .foregroundStyle(Ink.label)
         }
+    }
+
+    /// One repo's issues: its alerts, the ones that wait on the owner, and the ones to do. A zero is left out.
+    private func row(_ repo: Board.RepoCount) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: size(8)) {
+            Text(repo.name)
+                .foregroundStyle(Ink.primary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 0)
+            Group {
+                if repo.alerts > 0 {
+                    HStack(spacing: size(3)) {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.system(size: size(12)))
+                        Text("\(repo.alerts)")
+                    }
+                    .foregroundStyle(Ink.blocked)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(repo.alerts) \(repo.alerts == 1 ? "alert" : "alerts")")
+                }
+                if repo.decisions > 0 {
+                    Text("\(repo.decisions) \(repo.decisions == 1 ? "decision" : "decisions")").foregroundStyle(Ink.amber)
+                }
+                if repo.ready > 0 { Text("\(repo.ready) to do").foregroundStyle(Ink.secondary) }
+            }
+            .monospacedDigit()
+            .fixedSize()
+        }
+        .font(.system(size: size(14), weight: .medium))
     }
 
     /// One number of the footer with its label under it. A zero is dim. `color` marks a number that asks for the owner:

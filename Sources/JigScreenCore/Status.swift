@@ -7,6 +7,9 @@ public struct StatusFile: Decodable, Equatable {
     public var agents: [Agent]
     /// The fleet runs on the Mac that wrote the file (`jig fleet json`). Nil: an older Jig.
     public var fleets: [Fleet]?
+    /// The issues of each repo on the queue band, by its name there: "owner/name", or "owner/name#label".
+    /// They are the numbers of `jig counts`. Nil: an older Jig.
+    public var counts: [String: Counts]?
     /// What Jig decided in the last 7 days without asking. Nil: an older Jig, which takes no answers.
     public var decided: [Decided]?
     /// False: the status has sessions only, with no list of issues behind it. The screen then leaves the
@@ -84,6 +87,29 @@ public struct StatusFile: Decodable, Equatable {
         public init(run: String, slot: Int) { self.run = run; self.slot = slot }
     }
 
+    /// One repo's issues. A number that is missing, or is no number, reads as 0.
+    public struct Counts: Decodable, Equatable {
+        /// An agent can take it.
+        public var ready: Int
+        /// It waits on the owner.
+        public var you: Int
+        /// It says something is wrong now.
+        public var alerts: Int
+
+        public init(ready: Int = 0, you: Int = 0, alerts: Int = 0) {
+            self.ready = ready
+            self.you = you
+            self.alerts = alerts
+        }
+
+        private enum Key: CodingKey { case ready, you, alerts }
+        public init(from decoder: Decoder) throws {
+            let box = try? decoder.container(keyedBy: Key.self)
+            func number(_ key: Key) -> Int { max(0, (try? box?.decode(Int.self, forKey: key)) ?? 0) }
+            self.init(ready: number(.ready), you: number(.you), alerts: number(.alerts))
+        }
+    }
+
     /// One fleet run: workers in the background, each a loop that takes the top issue and works it.
     public struct Fleet: Decodable, Equatable {
         public var run: String
@@ -92,12 +118,24 @@ public struct StatusFile: Decodable, Equatable {
         /// The computer it runs on.
         public var host: String?
         public var workers: [FleetWorker]
+        /// How many workers it has, how many are on an issue, and how many live ones have none.
+        /// Nil: not written. The workers then say it.
+        public var width: Int?
+        public var working: Int?
+        public var emptySlots: Int?
+        /// It takes no new issue: each worker ends the one it has. Nil reads as false.
+        public var stopping: Bool?
 
-        public init(run: String, repo: String? = nil, host: String? = nil, workers: [FleetWorker]) {
+        public init(run: String, repo: String? = nil, host: String? = nil, workers: [FleetWorker], width: Int? = nil,
+                    working: Int? = nil, emptySlots: Int? = nil, stopping: Bool? = nil) {
             self.run = run
             self.repo = repo
             self.host = host
             self.workers = workers
+            self.width = width
+            self.working = working
+            self.emptySlots = emptySlots
+            self.stopping = stopping
         }
     }
 
@@ -107,7 +145,7 @@ public struct StatusFile: Decodable, Equatable {
         public var state: String
         /// The issue's number in the run's repo. Nil: no issue.
         public var issue: Int?
-        /// When the worker took its issue, or last changed state.
+        /// When the worker took its issue, or when it last had one.
         public var since: Date?
         /// The tool its session called last: "Bash". Empty while it thinks. Nil: no move yet, or an older Jig.
         public var lastMove: String?
@@ -138,12 +176,13 @@ public struct StatusFile: Decodable, Equatable {
         }
     }
 
-    public init(updatedAt: Date, items: [Item], agents: [Agent], fleets: [Fleet]? = nil, decided: [Decided]? = nil,
-                queue: Bool? = nil) {
+    public init(updatedAt: Date, items: [Item], agents: [Agent], fleets: [Fleet]? = nil, counts: [String: Counts]? = nil,
+                decided: [Decided]? = nil, queue: Bool? = nil) {
         self.updatedAt = updatedAt
         self.items = items
         self.agents = agents
         self.fleets = fleets
+        self.counts = counts
         self.decided = decided
         self.queue = queue
     }

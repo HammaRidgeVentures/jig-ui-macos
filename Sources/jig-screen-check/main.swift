@@ -227,6 +227,62 @@ let eight = Board(StatusFile(updatedAt: now, items: (0..<2).map { .init(id: "ses
 check("layout: eight agents beside two blocked are medium on a tall display", .medium, eight.layout().density)
 check("layout: on a small display they are a grid", .compact, eight.layout(room: Board.Layout.room(height: 800, scale: 0.85)).density)
 
+// The to-do count of each repo.
+check("repos: alerts first, and a repo with nothing is left out", ["site", "shop"], board.repos.map(\.name))
+check("repos: the numbers of jig counts", [[3, 1, 1], [2, 1, 0]], board.repos.map { [$0.ready, $0.decisions, $0.alerts] })
+check("repos: the sample's rows add up to its totals", [board.queued, board.decisions],
+      [board.repos.map(\.ready).reduce(0, +), board.repos.map(\.decisions).reduce(0, +)])
+func repos(_ counts: String, queue: Bool = true) -> [Board.RepoCount] {
+    let json = #"{"updatedAt":"2026-11-27T19:00:00Z","agents":[],"items":[],"queue":\#(queue),"counts":\#(counts)}"#
+    return Board(try! StatusFile.decode(Data(json.utf8)), now: now).repos
+}
+check("repos: what waits on the owner comes before the most to do", ["b", "c", "a"],
+      repos(#"{"x/a":{"ready":1,"you":0},"x/b":{"ready":0,"you":2},"x/c":{"ready":9,"you":0},"x/d":{"ready":0,"you":0}}"#).map(\.name))
+check("repos: with one repo in all, the totals say it", 0, repos(#"{"x/a":{"ready":4,"you":1,"alerts":0}}"#).count)
+check("repos: one repo with an alert has a row", 1, repos(#"{"x/a":{"ready":4,"you":1,"alerts":1}}"#).count)
+check("repos: one label of a repo has the label's name, as on the band", ["cart", "shop"],
+      repos(#"{"x/shop":{"ready":1,"you":0},"x/shop#area:cart":{"ready":2,"you":0}}"#).map(\.name))
+check("repos: two of one name keep their owners", ["x/shop", "y/shop"],
+      repos(#"{"x/shop":{"ready":2},"y/shop":{"ready":1}}"#).map(\.name))
+check("repos: an odd count reads as 0, and breaks nothing", [3], repos(#"{"x/a":{"ready":3,"you":"x"},"x/b":7}"#).map(\.ready))
+check("repos: none with no list of issues, and none from an older Jig", [0, 0],
+      [repos(#"{"x/a":{"ready":3},"x/b":{"ready":3}}"#, queue: false).count, Board(second, now: now).repos.count])
+
+// The line for each fleet.
+let line = board.fleets[0]
+check("fleet line: its name, its computer and its slots", ["shop fleet", "mini", "1", "2", "1"],
+      [line.name, line.host ?? "", "\(line.working)", "\(line.width)", "\(line.empty)"])
+check("fleet line: a slot that was empty for 8 minutes is time lost", true, line.losesTime(at: now))
+func fleet(_ state: String, empty seconds: Double, stopping: Bool? = nil) -> Board.FleetLine {
+    let workers = [StatusFile.FleetWorker(slot: 1, state: "working", issue: 1, since: now.addingTimeInterval(-3600)),
+                   .init(slot: 2, state: state, since: now.addingTimeInterval(-seconds))]
+    return Board(StatusFile(updatedAt: now, items: [], agents: [], fleets: [.init(run: "r", workers: workers, stopping: stopping)]), now: now).fleets[0]
+}
+check("fleet line: with no numbers written, the workers say them", [1, 2, 1], [fleet("picking", empty: 9)].flatMap { [$0.working, $0.width, $0.empty] })
+check("fleet line: a slot that is empty for up to 2 minutes is not", false, fleet("picking", empty: 119).losesTime(at: now))
+check("fleet line: nor one in a run that stops", false, fleet("waiting", empty: 900, stopping: true).losesTime(at: now))
+check("fleet line: a stopped worker is no empty slot", [0, 0], [fleet("stopped", empty: 900).empty, fleet("stopped", empty: 900).losesTime(at: now) ? 1 : 0])
+check("fleet line: moved keeps how long a slot is empty", true,
+      Board(file.moved(to: now.addingTimeInterval(3600)), now: now.addingTimeInterval(3600)).fleets[0].losesTime(at: now.addingTimeInterval(3600)))
+
+// The rows of the repos, and the room they take.
+func issues(_ repos: Int, agents: Int, blocked: Int = 0, done: Int = 0, fleets: Int = 0) -> Board.Layout {
+    Board(StatusFile(updatedAt: now,
+                     items: (0..<blocked).map { .init(id: "session:w\($0)", title: "?", kind: .question, state: .waitingUser) }
+                        + (0..<done).map { .init(id: "session:d\($0)", title: "t", kind: .task, state: .done, completedAt: now) },
+                     agents: (0..<agents).map { .init(name: "a\($0)", lastHeartbeat: now) },
+                     fleets: (0..<fleets).map { .init(run: "r\($0)", workers: [.init(slot: 1, state: "waiting")]) },
+                     counts: Dictionary(uniqueKeysWithValues: (0..<repos).map { ("x/r\($0)", .init(ready: 1)) })), now: now).layout()
+}
+check("layout: every repo has a row when there is room", 4, issues(4, agents: 3).repos)
+check("layout: six repos at most", 6, issues(9, agents: 2).repos)
+check("layout: the done list gives way before the repos", Board.Layout(blocked: 3, density: .medium, workers: 4, finished: 0, repos: 4),
+      issues(4, agents: 4, blocked: 3, done: 2))
+check("layout: the repos give way before the agents go to a grid", Board.Layout(blocked: 3, density: .medium, workers: 6, finished: 0, repos: 0),
+      issues(6, agents: 6, blocked: 3))
+check("layout: no agent is cut for a repo", [crowd(20, blocked: 4).workers, 0], [issues(6, agents: 20, blocked: 4).workers, issues(6, agents: 20, blocked: 4).repos])
+check("layout: a fleet's line takes room from the agents", [.full, .medium], [0, 3].map { issues(0, agents: 5, blocked: 2, fleets: $0).density })
+
 // The history of tool calls.
 func one(_ calls: Int?, beat: TimeInterval = 0) -> StatusFile {
     StatusFile(updatedAt: now, items: [], agents: [.init(name: "a", currentItemId: nil, lastHeartbeat: now.addingTimeInterval(beat), activity: "Bash", toolCalls: calls)])

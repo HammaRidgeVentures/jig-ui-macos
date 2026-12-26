@@ -165,6 +165,7 @@ final class StatusStore: ObservableObject {
             copy.agents[index].activity = "Read"
         }
         copy.fleets = nil
+        copy.counts = nil
         copy.decided = nil
         copy.queue = false
         return copy

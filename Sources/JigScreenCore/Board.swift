@@ -108,6 +108,53 @@ public struct Board: Equatable {
         public var claudeLog: String?
     }
 
+    /// One fleet run, as one line under "Working": where it runs, and how many of its slots are at work.
+    public struct FleetLine: Equatable, Identifiable {
+        public var id: String { run }
+        public var run: String
+        /// "shop fleet".
+        public var name: String
+        /// The computer it runs on. Nil: not known.
+        public var host: String?
+        public var width: Int
+        public var working: Int
+        /// Live workers with no issue.
+        public var empty: Int
+        /// It takes no new issue, so an empty slot is right.
+        public var stopping: Bool
+        /// Since when its longest empty slot has no issue. Nil: none is empty, or the time is not known.
+        public var emptySince: Date?
+
+        init(_ fleet: StatusFile.Fleet) {
+            let idle = fleet.workers.filter { $0.state == "picking" || $0.state == "waiting" }
+            run = fleet.run
+            name = fleet.repo.map { "\($0) fleet" } ?? "fleet"
+            host = fleet.host
+            width = fleet.width ?? fleet.workers.count
+            working = fleet.working ?? fleet.workers.filter { $0.state == "working" }.count
+            empty = fleet.emptySlots ?? idle.count
+            stopping = fleet.stopping ?? false
+            emptySince = idle.compactMap(\.since).min()
+        }
+
+        /// A slot has had no issue for more than 2 minutes, and the run still takes issues: that is time lost.
+        public func losesTime(at now: Date) -> Bool {
+            guard empty > 0, !stopping, let emptySince else { return false }
+            return now.timeIntervalSince(emptySince) > Board.emptyAfter
+        }
+    }
+
+    /// One repo's issues, as one row under the counts.
+    public struct RepoCount: Equatable, Identifiable {
+        /// Its name in the status file: "acme/shop", or "acme/shop#label".
+        public var id: String
+        /// Its short name: "shop".
+        public var name: String
+        public var ready: Int
+        public var decisions: Int
+        public var alerts: Int
+    }
+
     /// How long ago an agent last called a tool, as four steps.
     public enum Pulse: Equatable {
         /// A tool call in the last 30 seconds.
@@ -134,9 +181,14 @@ public struct Board: Equatable {
     /// The panel dims when the data is older than this.
     public static let staleAfter: TimeInterval = 2 * 60
 
+    /// An empty fleet slot is time lost after this.
+    public static let emptyAfter: TimeInterval = 2 * 60
+
     /// The sessions blocked on the owner, longest wait first.
     public var blocked: [Wait]
     public var workers: [Worker]
+    /// The fleet runs, one line each.
+    public var fleets: [FleetLine]
     /// The sessions that are done, newest first.
     public var finished: [Finished]
     /// Issues that wait on the owner, outside every session.
@@ -146,6 +198,9 @@ public struct Board: Equatable {
     /// Issues closed today, by the calendar's day.
     public var shipped: Int
     public var failed: Int
+    /// Each repo that has an issue to do, one that waits on the owner, or an alert. Empty when there is one
+    /// repo in all: the counts say the same.
+    public var repos: [RepoCount]
     /// There is a list of issues behind the sessions, so the panel shows its counts.
     public var hasQueue: Bool
     public var updatedAt: Date
@@ -217,10 +272,38 @@ public struct Board: Equatable {
         queued = status.items.filter { $0.state == .queued }.count
         failed = status.items.filter { $0.state == .failed }.count
         hasQueue = status.queue ?? true
+        fleets = (status.fleets ?? []).map(FleetLine.init)
+        repos = Board.repos(status.queue ?? true ? status.counts ?? [:] : [:])
         updatedAt = status.updatedAt
     }
 
+    /// Alerts first, then what waits on the owner, then the most to do.
+    static func repos(_ counts: [String: StatusFile.Counts]) -> [RepoCount] {
+        let short = counts.keys.map(Board.repoName)
+        let rows = counts.filter { $0.value != .init() }.map { id, count -> RepoCount in
+            let name = Board.repoName(id)
+            // Two owners can have a repo of one name: those keep the owner.
+            return RepoCount(id: id, name: short.filter { $0 == name }.count > 1 ? id : name,
+                             ready: count.ready, decisions: count.you, alerts: count.alerts)
+        }
+        if counts.count == 1, rows.allSatisfy({ $0.alerts == 0 }) { return [] }
+        return rows.sorted { a, b in
+            if (a.alerts > 0) != (b.alerts > 0) { return a.alerts > 0 }
+            if a.decisions != b.decisions { return a.decisions > b.decisions }
+            if a.ready != b.ready { return a.ready > b.ready }
+            return a.id < b.id
+        }
+    }
+
+    /// "acme/shop" → "shop". "acme/shop#area:cart", one label of a repo, → "cart". Jig's queue band has the same names.
+    static func repoName(_ id: String) -> String {
+        let parts = id.split(separator: "#", maxSplits: 1)
+        if parts.count == 2, let label = parts[1].split(separator: ":").last { return String(label) }
+        return parts.first?.split(separator: "/").last.map(String.init) ?? id
+    }
+
     /// The fleet workers at work, as rows under "Working". A worker that picks or waits has no issue: it shows no row.
+    /// Its fleet's line counts it.
     /// Its session's agent, when the status has one, gives the task and the strip of tool calls.
     static func fleetWorkers(_ status: StatusFile, byID: [String: StatusFile.Item], now: Date) -> [Worker] {
         var rows: [Worker] = []
@@ -325,18 +408,22 @@ public struct Board: Equatable {
     }
 
     /// How many rows of each list the panel shows, so the whole panel fits the display.
-    /// The lists take room in the owner's order: blocked first, then working, then done.
+    /// The lists take room in the owner's order: blocked first, then working, then done. The issues of
+    /// each repo give way before the agents get smaller than one line each.
     public struct Layout: Equatable {
         public var blocked: Int
         public var density: Density
         public var workers: Int
         public var finished: Int
+        /// The rows with one repo's issues each, under the counts.
+        public var repos: Int
 
-        public init(blocked: Int, density: Density, workers: Int, finished: Int) {
+        public init(blocked: Int, density: Density, workers: Int, finished: Int, repos: Int = 0) {
             self.blocked = blocked
             self.density = density
             self.workers = workers
             self.finished = finished
+            self.repos = repos
         }
 
         /// The room for the three lists on a display 900 points high, in points before scaling.
@@ -363,6 +450,15 @@ public struct Board: Equatable {
         static let moreLine = 24.0
         /// The line under the blocked list that says what Jig adds.
         static let tip = 25.0
+        /// A fleet's line under the agents.
+        static let fleetLine = 29.0
+        /// The most fleets with a line. The rest are a "+ N more" line.
+        public static let fleetLimit = 3
+        /// A repo's row under the counts, and the gap above the first one.
+        static let repoRow = 21.8
+        static let repoGap = 3.0
+        /// The most repos with a row. The rest are a "+ N more" line.
+        public static let repoLimit = 6
     }
 
     /// True when the line that says what Jig adds shows: on a Mac with no Jig, while something is
@@ -379,12 +475,15 @@ public struct Board: Equatable {
             if tip { room -= Layout.tip }
         }
         room -= Layout.heading  // "Working" always shows, with a line when nobody works.
+        room -= Double(min(fleets.count, Layout.fleetLimit)) * Layout.fleetLine
+        if fleets.count > Layout.fleetLimit { room -= Layout.fleetLine }
 
         let sizes = groups.map(\.workers.count)
-        // Do these agents fit at this density, beside `rows` done rows?
-        func fits(_ density: Density, _ rows: Int) -> Bool {
+        // Do these agents fit at this density, beside `rows` done rows and `issues` repo rows?
+        func fits(_ density: Density, _ rows: Int, _ issues: Int) -> Bool {
             guard workers.count <= density.limit else { return false }
             var left = room - density.height(of: sizes)
+            if issues > 0 { left -= Layout.repoGap + Double(issues + (repos.count > issues ? 1 : 0)) * Layout.repoRow }
             if rows > 0 {
                 left -= Layout.heading + Double(rows) * Layout.finishedRow
                 if finished.count > rows { left -= Layout.moreLine }
@@ -394,10 +493,15 @@ public struct Board: Equatable {
         // Working comes before done, so the done list gives way first. One step is fair the other
         // way: a two-line agent row beside a done row beats a three-line row and no done row.
         let wanted = min(2, finished.count)
-        let order: [(Density, Int)] = [(.full, 2), (.full, 1), (.medium, 2), (.medium, 1), (.full, 0), (.medium, 0),
-                                       (.compact, 2), (.compact, 1), (.compact, 0)]
-        for (density, rows) in order where rows <= wanted && fits(density, rows) {
-            return Layout(blocked: shownBlocked, density: density, workers: workers.count, finished: rows)
+        let rowed: [(Density, Int)] = [(.full, 2), (.full, 1), (.medium, 2), (.medium, 1), (.full, 0), (.medium, 0)]
+        let grid: [(Density, Int)] = [(.compact, 2), (.compact, 1), (.compact, 0)]
+        // The done list has its count on top. A repo's issues show nowhere else, so its row stays longer.
+        for order in [rowed, grid] {
+            for issues in stride(from: min(repos.count, Layout.repoLimit), through: 0, by: -1) {
+                for (density, rows) in order where rows <= wanted && fits(density, rows, issues) {
+                    return Layout(blocked: shownBlocked, density: density, workers: workers.count, finished: rows, repos: issues)
+                }
+            }
         }
         // Too many agents for the room: a grid of what fits, and a "+ N more" line.
         let fit = max(2, Board.gridFit(sizes, room: room - Layout.moreLine))

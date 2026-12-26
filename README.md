@@ -176,20 +176,26 @@ The app reads the status once a minute for the icon, also while the screen is aw
   at every size. Each row has the worker's issue and its **last move**:
   the tool its Claude session called last, and how long ago. A worker with no move for 10 minutes
   is **stalled**, in red. A worker whose turn ended, and that waits on work it left running (a
-  deploy), says "background work" and is never stalled. A worker that is picking or waiting for an
-  issue has no row.
+  deploy), says "background work" and is never stalled. A worker with no issue has no row.
   Click a worker to see its log: the worker's own, then its Claude session's. The window reads
   them again every 5 seconds. With a status from another Mac, the log is not here: the window says
   what to run there.
+- **Each fleet** has one line under the agents: its repo, the computer it runs on, how many of its workers
+  are on an issue, and how many are **empty** (they have none). The empty ones turn amber when one had no issue for over
+  2 minutes, unless the fleet is stopping. That is time lost: give it more issues, or stop it.
 - **Done.** The two sessions that finished last, one line each.
 - **Footer.** The age of the data. With Jig, also three counts of the issues outside the sessions: **Decisions** (the issues that wait
   on you, in amber), **To do** (the issues an agent can take) and **Shipped today**.
   A count of failed items shows when there is one.
+- **Each project's issues** (with Jig), in one row under those counts: its alerts (⚠), its decisions and its to-dos.
+  The numbers are those of `jig counts <owner/name>`. A project with none of the three has no row. With one
+  project in all, the counts say the same, so a row shows only for an alert.
 - **Room for it all.** The lists share the panel's height. The blocked list comes first:
   - An agent's row gets smaller as more agents work: two lines each (up to 5 agents), then one
     line each (up to 8). With more, a project with one agent becomes a cell in a grid of two
     columns, with no name above it. The panel shows 16 agents.
-  - The done list gives way before the agents go to a grid. Its count stays on top.
+  - The done list gives way before the agents go to a grid. Its count stays on top. The projects'
+    issues give way next.
 - The blocked count breathes slowly while it is above zero. With **Reduce motion** on in macOS,
   nothing on the screen moves.
 - The panel dims when the data is more than 2 minutes old.
@@ -253,9 +259,9 @@ Sessions in the cloud and on another computer are not on the list.
 a work queue for agents. Jig Screen is free and works without it. With Jig, the screen has more:
 
 - each question that waits on you, in full, with its answers as buttons
-- the counts of issues: decisions, to do, and shipped today
+- the counts of issues: decisions, to do, and shipped today, and which project they are in
 - the issue each agent works on
-- fleet workers and their logs
+- fleet workers and their logs, and the fleet slots that sit empty
 
 ![The screen with Jig, from sample data](docs/screen-jig.png)
 
@@ -344,6 +350,7 @@ A snapshot takes more options:
   watches. With Claude Code as the source, it is full at once.
 - A session that runs one command for more than 10 minutes shows as stalled.
 - With Claude Code as the source, a session whose turn ended shows as done, also when it left work running.
+- The amber on an empty fleet slot needs a Jig newer than 0.48.2. An older one starts a slot's time over at each look for an issue.
 - Jig has no failed state yet, so **failed** is 0 with Jig's own data.
 - The app is not notarized. A Mac that did not build it will refuse to open it. Homebrew and
   `make install` both build it on your Mac.

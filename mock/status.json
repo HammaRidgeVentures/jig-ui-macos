@@ -55,10 +55,15 @@
       "workers": [
         { "slot": 1, "state": "working", "issue": 217, "since": "2026-11-27T18:10:00Z", "session": "f1", "lastMove": "Bash",
           "lastMoveAt": "2026-11-27T18:46:00Z", "stuck": true, "log": null, "claudeLog": null },
-        { "slot": 2, "state": "picking", "issue": null, "since": "2026-11-27T18:59:50Z", "session": null, "lastMove": null,
+        { "slot": 2, "state": "waiting", "issue": null, "since": "2026-11-27T18:52:00Z", "session": null, "lastMove": null,
           "lastMoveAt": null, "stuck": false, "log": null, "claudeLog": null }
       ] }
   ],
+  "counts": {
+    "acme/shop": {"ready": 2, "you": 1, "working": 3, "waiting": 0, "alerts": 0},
+    "acme/site": {"ready": 3, "you": 1, "working": 1, "waiting": 0, "alerts": 1},
+    "acme/docs": {"ready": 0, "you": 0, "working": 0, "waiting": 0, "alerts": 0}
+  },
   "decided": [
     {"repo": "acme/shop", "issue": 205, "pick": "Show three plans on the price page, not four", "why": "the fourth had one buyer in a year", "date": "2026-11-27", "at": "2026-11-27T15:10:00Z"},
     {"repo": "acme/site", "issue": 71, "pick": "Keep the old blog links working", "why": "search still sends people to them", "date": "2026-11-26", "at": "2026-11-26T20:02:00Z"}

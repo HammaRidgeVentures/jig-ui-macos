@@ -39,7 +39,10 @@ Jig Screen can read what your agents do from a file: pick **Data source**, then 
   The panel then leaves out the issue counts.
 - `url` is optional: an issue's link. Only an `https` link opens.
 - `decided` is optional: the picks made without asking. Without it, the app shows no inbox.
-- `fleets` is optional: Jig's fleet runs (`jig fleet json`). Each worker has `slot`, `state`,
+- `counts` is optional: the issues of each repo, as `jig counts` has them. Its keys are `owner/name`, or
+  `owner/name#label`. Each value has `ready` (to do), `you` (it waits on the owner) and `alerts`.
+- `fleets` is optional: Jig's fleet runs (`jig fleet json`). A run has `run`, `repo`, `host`, `width`,
+  `working`, `emptySlots`, `stopping` and `workers`. Each worker has `slot`, `state`,
   `issue`, `since`, `lastMove`, `lastMoveAt`, `stuck`, `background`, `log` and `claudeLog`. An agent whose
   `fleet` is `{"run", "slot"}` is that worker's session: it shows once, as the worker.
   The app reads a log only inside `~/.claude/jig/fleet`, and only a `.log` file.
