@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8">
+<!-- The cover: the repo's social preview on GitHub, and the picture on listing sites. 1280x640, drawn at 2x to docs/cover.png.
+     The white edges are on purpose: some sites show it inside a white box.
+     1. Draw the two screens next to this file, with one photo in a folder of its own for each:
+        JigScreen --snapshot s1.png --no-queue --clear --photos <folder with 1-flow-ocean.jpg> --logo your-logo.png --size 1280x800
+        JigScreen --snapshot s2.png --no-queue --clear --photos <folder with 2-ridges-alpenglow.jpg> --logo your-logo.png --size 1280x800
+     2. Open it in headless Chrome: allow-file-access-from-files, force-device-scale-factor=2, window-size=1280,640, screenshot.
+     3. GitHub takes a file under 1 MB: Settings, General, Social preview. It has no API. -->
+<style>
+*{margin:0;box-sizing:border-box}
+html,body{width:1280px;height:640px;overflow:hidden;background:#fff}
+body{font-family:-apple-system,"SF Pro Display","Helvetica Neue",sans-serif;color:#15110c;position:relative}
+.t{position:absolute;left:60px;top:62px;width:560px}
+.kicker{font:700 22px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.12em;text-transform:uppercase;color:#b8761f}
+h1{font-size:146px;line-height:.86;font-weight:800;letter-spacing:-.055em;margin:26px 0 28px -8px}
+h1 span{color:#e0a458}
+p{font-size:35px;line-height:1.2;font-weight:500;color:#3a332a;letter-spacing:-.01em;max-width:500px;text-wrap:balance}
+.chips{position:absolute;left:60px;bottom:54px;display:flex;gap:12px}
+.chip{display:flex;align-items:center;gap:11px;padding:11px 20px 11px 16px;border-radius:999px;background:#15110c;color:#f6efe4;font-size:23px;font-weight:600}
+.dot{width:15px;height:15px;border-radius:50%}
+.g{background:#3ddc6b}.r{background:#ff4b3a}.b{background:#3d8bff}
+.mac{position:absolute;border-radius:18px;border:9px solid #0d0d0f;background-size:cover;box-shadow:0 14px 34px rgba(30,16,60,.24)}
+.back{width:560px;height:356px;right:120px;top:46px;background-image:url(s1.png);transform:rotate(-4deg);opacity:1}
+.front{width:640px;height:406px;right:40px;top:104px;background-image:url(s2.png)}
+.panel{position:absolute;right:62px;top:138px;width:252px;height:450px;border-radius:19px;background:url(s2.png);background-size:1122px 701px;background-position:-833px -215.7px;box-shadow:0 10px 28px rgba(10,0,30,.42),0 0 0 1px rgba(255,255,255,.18)}
+</style>
+<div class="t"><div class="kicker">Free for Claude Code</div><h1>Jig<br>Screen<span>.</span></h1><p>See your agents from across the room.</p></div>
+<div class="chips"><div class="chip"><i class="dot r"></i>Blocked</div><div class="chip"><i class="dot b"></i>Working</div><div class="chip"><i class="dot g"></i>Done</div></div>
+<div class="mac back"></div><div class="mac front"></div><div class="panel"></div>
