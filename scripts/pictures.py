@@ -40,6 +40,7 @@ with tempfile.TemporaryDirectory() as shots:
     wanted["screen"] = ["--no-queue", "--photos", f"{shots}/2", *logo]
     wanted["screen-jig"] = ["--photos", f"{shots}/1", *logo]
     wanted["panel-12"] = ["--no-queue", "--agents", "12"]
+    wanted["screen-12"] = ["--no-queue", "--clear", "--agents", "12", "--photos", f"{shots}/1", *logo]
     wanted["inbox"] = ["--inbox"]
     runs = [subprocess.Popen([jig, "--snapshot", f"{shots}/{name}.png", *flags]) for name, flags in wanted.items()]
     if any([run.wait() for run in runs]):
@@ -53,6 +54,7 @@ with tempfile.TemporaryDirectory() as shots:
     grid.save(f"{docs}/photos.jpg", quality=86, optimize=True, progressive=True)
     for name in ("screen", "screen-jig"):
         picture(f"{shots}/{name}.png", 1920).save(f"{docs}/{name}.png", optimize=True)
+    picture(f"{shots}/screen-12.png", 1920).save(f"{docs}/screen-12.jpg", quality=88, optimize=True, progressive=True)
     picture(f"{shots}/inbox.png").save(f"{docs}/inbox.png", optimize=True)
     # The panel only, from a Retina picture.
     picture(f"{shots}/panel-12.png", box=(2150, 325, 2850, 1765)).save(f"{docs}/panel-12.png", optimize=True)
