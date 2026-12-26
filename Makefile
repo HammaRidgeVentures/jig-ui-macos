@@ -1,5 +1,5 @@
 # Jig Screen. Every target needs the Command Line Tools only.
-.PHONY: app install check snapshot
+.PHONY: app install check snapshot film
 
 app:        ## build build/Jig Screen.app
 	bash scripts/bundle.sh
@@ -14,3 +14,9 @@ snapshot:   ## draw the pictures of the screen in docs/, from the sample data
 	swift build 2>&1 | grep -v "search path" || true
 	"$$(swift build --show-bin-path)/JigScreen" --snapshot docs/screen.png --no-queue
 	"$$(swift build --show-bin-path)/JigScreen" --snapshot docs/screen-jig.png
+
+film:       ## make the video of the screen in docs/, from made-up sessions. It needs ffmpeg and Python's Pillow
+	swift build 2>&1 | grep -v "search path" || true
+	rm -rf build/film && mkdir -p build/film
+	"$$(swift build --show-bin-path)/JigScreen" --film build/film
+	python3 scripts/film.py build/film docs

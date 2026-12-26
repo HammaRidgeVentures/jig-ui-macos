@@ -4,13 +4,19 @@
 app for macOS. When you walk away, it covers every display with a clock and a panel: which sessions
 are blocked on you, which work, and which are done.
 
-![The screen, from sample data](docs/screen.png)
+[![Four sessions run, the Mac goes idle, and the screen shows that one session needs you](docs/jig-screen.gif)](docs/jig-screen.mp4)
+
+*The sessions are made up. The screen is the app itself. [See it sharper, as a video](docs/jig-screen.mp4).*
 
 - **No setup.** It asks Claude Code for its own sessions, in the terminal and in the desktop app. There
   is no plugin to add and no hook to write.
 - **Private.** It runs on your Mac and sends nothing anywhere. It reads tool names and times, never
   shows your messages, and changes nothing.
 - **Free and open.** MIT, in Swift, with no outside packages.
+
+The whole screen, with a question, a permission and a stalled session:
+
+![The screen, from sample data](docs/screen.png)
 
 With 12 agents at work, a project with one agent becomes a cell in a grid:
 
@@ -304,6 +310,7 @@ To add a background, write a type that conforms to `SaverBackground` in
 | --- | --- |
 | `make check` | Runs the checks for the status file and the panel's numbers. |
 | `make snapshot` | Draws the pictures of the screen in `docs/` from the sample data, with no display needed. |
+| `make film` | Makes the video in `docs/` from made-up sessions. It needs `ffmpeg` and Python's Pillow. |
 | `make app` | Builds `build/Jig Screen.app`. |
 
 The code is SwiftUI in an `NSHostingView`. It has no web view and no outside packages.

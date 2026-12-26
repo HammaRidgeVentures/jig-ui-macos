@@ -35,7 +35,7 @@ final class Settings: ObservableObject {
     static let shared = Settings()
     /// A snapshot run (`--snapshot`) keeps its settings apart, so it never changes the real ones.
     private let defaults: UserDefaults = {
-        guard CommandLine.arguments.contains("--snapshot") else { return .standard }
+        guard CommandLine.arguments.contains(where: ["--snapshot", "--film"].contains) else { return .standard }
         let name = "jig-screen-snapshot"
         UserDefaults.standard.removePersistentDomain(forName: name)
         return UserDefaults(suiteName: name) ?? .standard

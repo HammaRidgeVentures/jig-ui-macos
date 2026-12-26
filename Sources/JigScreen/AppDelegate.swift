@@ -21,6 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Snapshot.run(to: arguments[flag + 1], arguments: arguments, store: store)
             return
         }
+        if let flag = arguments.firstIndex(of: "--film"), arguments.count > flag + 1 {
+            Film.run(to: arguments[flag + 1], store: store)
+            return
+        }
         if let flag = arguments.firstIndex(of: "--icon-frames"), arguments.count > flag + 1 {
             exit(MenuBarIcon.writeFrames(to: arguments[flag + 1]) ? 0 : 1)
         }
