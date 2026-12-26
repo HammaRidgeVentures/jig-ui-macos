@@ -245,6 +245,23 @@ check("repos: one label of a repo has the label's name, as on the band", ["cart"
 check("repos: two of one name keep their owners", ["x/shop", "y/shop"],
       repos(#"{"x/shop":{"ready":2},"y/shop":{"ready":1}}"#).map(\.name))
 check("repos: an odd count reads as 0, and breaks nothing", [3], repos(#"{"x/a":{"ready":3,"you":"x"},"x/b":7}"#).map(\.ready))
+// A click on a to-do count starts work, in a repo Jig can open a session in.
+check("start: the sample's total starts on the repo with the most to do", Board.Start(repo: "acme/site", count: 3), board.start)
+check("start: each row starts on its own repo", [Board.Start(repo: "acme/site", count: 3), Board.Start(repo: "acme/shop", count: 2)], board.repos.map(\.start))
+func started(_ counts: String, _ startable: String?) -> Board {
+    let json = #"{"updatedAt":"2026-11-27T19:00:00Z","agents":[],"items":[],"counts":\#(counts)\#(startable.map { #","startable":\#($0)"# } ?? "")}"#
+    return Board(try! StatusFile.decode(Data(json.utf8)), now: now)
+}
+check("start: an older Jig names no repo, so nothing is a link", [true, true],
+      [started(#"{"x/a":{"ready":3},"x/b":{"ready":1}}"#, nil).start == nil, started(#"{"x/a":{"ready":3},"x/b":{"ready":1}}"#, nil).repos.allSatisfy { $0.start == nil }])
+check("start: a repo Jig can't open a session in is no link", Board.Start(repo: "x/b", count: 1),
+      started(#"{"x/a":{"ready":3},"x/b":{"ready":1}}"#, #"["x/b"]"#).start)
+check("start: a repo with nothing to do is no link", true, started(#"{"x/a":{"ready":0,"you":2},"x/b":{"ready":0}}"#, #"["x/a","x/b"]"#).start == nil)
+check("start: with one repo in all, the total is the link", Board.Start(repo: "x/a", count: 4), started(#"{"x/a":{"ready":4}}"#, #"["x/a"]"#).start)
+check("start: one label of a repo starts on that label", [Board.Start(repo: "x/shop#area:cart", count: 5), Board.Start(repo: "x/shop", count: 2)],
+      started(#"{"x/shop":{"ready":2},"x/shop#area:cart":{"ready":5}}"#, #"["x/shop"]"#).repos.map(\.start))
+check("start: of two with the same count, the whole repo comes first", "x/shop",
+      started(#"{"x/shop":{"ready":2},"x/shop#area:cart":{"ready":2}}"#, #"["x/shop"]"#).start?.repo ?? "")
 check("repos: none with no list of issues, and none from an older Jig", [0, 0],
       [repos(#"{"x/a":{"ready":3},"x/b":{"ready":3}}"#, queue: false).count, Board(second, now: now).repos.count])
 

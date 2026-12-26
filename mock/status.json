@@ -64,6 +64,7 @@
     "acme/site": {"ready": 3, "you": 1, "working": 1, "waiting": 0, "alerts": 1},
     "acme/docs": {"ready": 0, "you": 0, "working": 0, "waiting": 0, "alerts": 0}
   },
+  "startable": ["acme/shop", "acme/site"],
   "decided": [
     {"repo": "acme/shop", "issue": 205, "pick": "Show three plans on the price page, not four", "why": "the fourth had one buyer in a year", "date": "2026-11-27", "at": "2026-11-27T15:10:00Z"},
     {"repo": "acme/site", "issue": 71, "pick": "Keep the old blog links working", "why": "search still sends people to them", "date": "2026-11-26", "at": "2026-11-26T20:02:00Z"}

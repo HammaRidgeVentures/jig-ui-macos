@@ -17,6 +17,8 @@ final class SaverSession: ObservableObject {
     var showLog: (Board.Worker) -> Void = { _ in }
     /// Closes the screen and opens Jig's page.
     var aboutJig: () -> Void = {}
+    /// Closes the screen and opens a new session on a repo's issues to do.
+    var startWork: (Board.Start) -> Void = { _ in }
     init(idleSince: Date) { self.idleSince = idleSince }
 }
 
@@ -77,6 +79,10 @@ final class SaverController {
         session.aboutJig = { [weak self] in
             self?.dismiss("Jig's page")
             NSWorkspace.shared.open(JigPage.url(from: .blocked))
+        }
+        session.startWork = { [weak self] start in
+            self?.dismiss("a start on the issues to do")
+            JigTool.start(start)
         }
         self.session = session
         modifiers = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)

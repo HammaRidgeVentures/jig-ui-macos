@@ -18,6 +18,8 @@ struct StatusPanel: View {
     var showLog: ((Board.Worker) -> Void)? = nil
     /// A click on the line that says what Jig adds opens Jig's page. Nil: the line does not show.
     var aboutJig: (() -> Void)? = nil
+    /// A click on a to-do count opens a new session in that repo, with `/jig:next` typed in. Nil: no link.
+    var startWork: ((Board.Start) -> Void)? = nil
 
     private func size(_ points: CGFloat) -> CGFloat { points * scale }
 
@@ -268,7 +270,7 @@ struct StatusPanel: View {
         VStack(alignment: .leading, spacing: size(8)) {
             if board.hasQueue { HStack(alignment: .top, spacing: size(8)) {
                 link(stat(board.decisions, board.decisions == 1 ? "Decision" : "Decisions", board.decisions > 0 ? Ink.amber : nil), to: openInbox)
-                stat(board.queued, "To do", nil)
+                link(stat(board.queued, "To do", nil), to: starts(board.start))
                 stat(board.shipped, "Shipped today", nil)
             } }
             if show > 0 {
@@ -309,12 +311,18 @@ struct StatusPanel: View {
                 if repo.decisions > 0 {
                     Text("\(repo.decisions) \(repo.decisions == 1 ? "decision" : "decisions")").foregroundStyle(Ink.amber)
                 }
-                if repo.ready > 0 { Text("\(repo.ready) to do").foregroundStyle(Ink.secondary) }
+                if repo.ready > 0 { link(Text("\(repo.ready) to do").foregroundStyle(Ink.secondary), to: starts(repo.start)) }
             }
             .monospacedDigit()
             .fixedSize()
         }
         .font(.system(size: size(14), weight: .medium))
+    }
+
+    /// What a click on a to-do count does. Nil: nothing can start there.
+    private func starts(_ start: Board.Start?) -> (() -> Void)? {
+        guard let start, let startWork else { return nil }
+        return { startWork(start) }
     }
 
     /// One number of the footer with its label under it. A zero is dim. `color` marks a number that asks for the owner:

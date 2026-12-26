@@ -36,7 +36,8 @@ struct SaverRootView: View {
                                     log: store.log, problem: store.problem, now: now, scale: scale, backed: background.needsBacking,
                                     room: Board.Layout.room(height: geo.size.height, scale: scale),
                                     openInbox: store.status?.hasInbox == true ? session.openInbox : nil, showLog: session.showLog,
-                                    aboutJig: tip ? session.aboutJig : nil)
+                                    aboutJig: tip ? session.aboutJig : nil,
+                                    startWork: hasJig ? session.startWork : nil)
                             .offset(x: -drift.width, y: -drift.height)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     }
@@ -48,6 +49,7 @@ struct SaverRootView: View {
                 if session.pointerShown {
                     CloseHint(inbox: store.status.map { $0.hasInbox && Board($0, now: Date()).waitingCount > 0 } ?? false,
                               fleet: store.status.map { Board($0, now: Date()).workers.contains { $0.fleet != nil } } ?? false,
+                              start: hasJig && store.status.map { Board($0, now: Date()).start != nil } ?? false,
                               scale: scale, backed: background.needsBacking)
                         .padding(44 * scale)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -71,19 +73,23 @@ struct CloseHint: View {
     let inbox: Bool
     /// A fleet worker shows: a click on it opens its log.
     var fleet: Bool = false
+    /// There are issues to do in a repo a session can open in: a click on the count starts on them.
+    var start: Bool = false
     let scale: CGFloat
     let backed: Bool
 
-    static func words(inbox: Bool, fleet: Bool) -> String {
+    static func words(inbox: Bool, fleet: Bool, start: Bool = false) -> String {
         var parts: [String] = []
-        if inbox { parts.append("Click what waits on you to answer it") }
-        if fleet { parts.append(parts.isEmpty ? "Click a fleet worker for its log" : "click a fleet worker for its log") }
+        if inbox { parts.append("click what waits on you to answer it") }
+        if fleet { parts.append("click a fleet worker for its log") }
+        if start { parts.append("click a to-do count to start on it") }
         if parts.isEmpty { return "Click anywhere or press a key to close" }
-        return (parts + ["click anywhere else or press a key to close"]).joined(separator: " · ")
+        let words = (parts + ["click anywhere else or press a key to close"]).joined(separator: " · ")
+        return words.prefix(1).uppercased() + words.dropFirst()
     }
 
     var body: some View {
-        Text(CloseHint.words(inbox: inbox, fleet: fleet))
+        Text(CloseHint.words(inbox: inbox, fleet: fleet, start: start))
             .font(.system(size: 15 * scale, weight: .medium))
             .foregroundStyle(Ink.secondary)
             .padding(.horizontal, 14 * scale)

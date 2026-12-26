@@ -153,6 +153,19 @@ public struct Board: Equatable {
         public var ready: Int
         public var decisions: Int
         public var alerts: Int
+        /// Jig can open a session in this repo: a click on its to-do count starts work there.
+        public var canStart: Bool = false
+
+        /// What a click on its to-do count starts. Nil: nothing to do, or no session can open there.
+        public var start: Start? { canStart && ready > 0 ? Start(repo: id, count: ready) : nil }
+    }
+
+    /// A start on a repo's issues to do: `jig start <repo> --next <count>`.
+    public struct Start: Equatable {
+        /// The repo's name in the status file: "acme/shop", or "acme/shop#label".
+        public var repo: String
+        public var count: Int
+        public init(repo: String, count: Int) { self.repo = repo; self.count = count }
     }
 
     /// How long ago an agent last called a tool, as four steps.
@@ -201,6 +214,9 @@ public struct Board: Equatable {
     /// Each repo that has an issue to do, one that waits on the owner, or an alert. Empty when there is one
     /// repo in all: the counts say the same.
     public var repos: [RepoCount]
+    /// What a click on the total "To do" starts: the repo with the most to do that a session can open in.
+    /// Nil: nothing to do, or no such repo.
+    public var start: Start?
     /// There is a list of issues behind the sessions, so the panel shows its counts.
     public var hasQueue: Bool
     public var updatedAt: Date
@@ -273,18 +289,21 @@ public struct Board: Equatable {
         failed = status.items.filter { $0.state == .failed }.count
         hasQueue = status.queue ?? true
         fleets = (status.fleets ?? []).map(FleetLine.init)
-        repos = Board.repos(status.queue ?? true ? status.counts ?? [:] : [:])
+        let counts = status.queue ?? true ? status.counts ?? [:] : [:]
+        repos = Board.repos(counts, startable: status.startable ?? [])
+        start = Board.start(counts, startable: status.startable ?? [])
         updatedAt = status.updatedAt
     }
 
     /// Alerts first, then what waits on the owner, then the most to do.
-    static func repos(_ counts: [String: StatusFile.Counts]) -> [RepoCount] {
+    static func repos(_ counts: [String: StatusFile.Counts], startable: [String] = []) -> [RepoCount] {
         let short = counts.keys.map(Board.repoName)
         let rows = counts.filter { $0.value != .init() }.map { id, count -> RepoCount in
             let name = Board.repoName(id)
             // Two owners can have a repo of one name: those keep the owner.
             return RepoCount(id: id, name: short.filter { $0 == name }.count > 1 ? id : name,
-                             ready: count.ready, decisions: count.you, alerts: count.alerts)
+                             ready: count.ready, decisions: count.you, alerts: count.alerts,
+                             canStart: startable.contains(Board.repoOnly(id)))
         }
         if counts.count == 1, rows.allSatisfy({ $0.alerts == 0 }) { return [] }
         return rows.sorted { a, b in
@@ -293,6 +312,19 @@ public struct Board: Equatable {
             if a.ready != b.ready { return a.ready > b.ready }
             return a.id < b.id
         }
+    }
+
+    /// The repo with the most to do, of the ones a session can open in. Of two with the same count, the
+    /// whole repo comes before one label of it.
+    static func start(_ counts: [String: StatusFile.Counts], startable: [String]) -> Start? {
+        counts.filter { $0.value.ready > 0 && startable.contains(Board.repoOnly($0.key)) }
+            .sorted { a, b in a.value.ready != b.value.ready ? a.value.ready > b.value.ready : a.key < b.key }
+            .first.map { Start(repo: $0.key, count: $0.value.ready) }
+    }
+
+    /// "acme/shop#area:cart" → "acme/shop".
+    static func repoOnly(_ id: String) -> String {
+        String(id.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
     }
 
     /// "acme/shop" → "shop". "acme/shop#area:cart", one label of a repo, → "cart". Jig's queue band has the same names.

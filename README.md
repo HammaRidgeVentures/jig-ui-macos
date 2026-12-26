@@ -111,6 +111,9 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 - Click anywhere, or press any key, to close the screen.
 - With Jig, click the **Blocked on you** list, or **Decisions**, to see what waits on you and answer it.
 - With Jig, click a fleet worker to open its log in a window of its own.
+- With Jig, click **To do**, or a project's to-do count, to start on those issues. A new session opens in
+  that project in the Claude app, with `/jig:next` typed in for that many issues. Nothing starts until
+  you press Enter. It needs the Jig release after 0.50.1.
 - With no Jig, one small line under the blocked list says what Jig adds. A click on it opens Jig's page.
 
 ## The menu

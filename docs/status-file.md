@@ -41,6 +41,9 @@ Jig Screen can read what your agents do from a file: pick **Data source**, then 
 - `decided` is optional: the picks made without asking. Without it, the app shows no inbox.
 - `counts` is optional: the issues of each repo, as `jig counts` has them. Its keys are `owner/name`, or
   `owner/name#label`. Each value has `ready` (to do), `you` (it waits on the owner) and `alerts`.
+- `startable` is optional: the repos Jig can open a new session in, each as `owner/name`. A click on a
+  to-do count of one runs `jig start <owner/name> --next <count>`: a new session opens there with
+  `/jig:next` typed in. Without it, a to-do count is no link.
 - `fleets` is optional: Jig's fleet runs (`jig fleet json`). A run has `run`, `repo`, `host`, `width`,
   `working`, `emptySlots`, `stopping` and `workers`. Each worker has `slot`, `state`,
   `issue`, `since`, `lastMove`, `lastMoveAt`, `stuck`, `background`, `log` and `claudeLog`. An agent whose

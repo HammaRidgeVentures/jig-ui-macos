@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import JigScreenCore
 
 /// Jig's own tool on this Mac, run in a login shell, so `gh` and `jq` are on the PATH.
@@ -31,6 +31,21 @@ enum JigTool {
         DispatchQueue.global(qos: .userInitiated).async {
             let said = (try? run(arguments)).map { Said.read($0.out) } ?? Said.read(Data())
             DispatchQueue.main.async { then(said) }
+        }
+    }
+
+    /// Opens a new session in a repo, with `/jig:next` typed in for its issues to do. The owner presses
+    /// Enter there, so a stray click starts no work. When it can't, it says why.
+    static func start(_ start: Board.Start) {
+        ask(["start", start.repo, "--next", "\(start.count)"]) { said in
+            guard !said.ok else { return }
+            // An older Jig knows no `--next`, and answers with no JSON line.
+            let why = said.did == nil && said.why?.hasPrefix("GitHub") == true ? nil : said.why
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "No session opened"
+            alert.informativeText = why ?? "This Jig can't start one from here. Update Jig, then try again."
+            alert.runModal()
         }
     }
 }
