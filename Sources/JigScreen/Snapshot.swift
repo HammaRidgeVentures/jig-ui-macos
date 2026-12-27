@@ -14,7 +14,8 @@ import JigScreenCore
 /// `--agents N` fills the sample until N agents are at work.
 /// `--cpu L` draws the processor line at load L, from 0 to 1.
 /// `--logo F` draws the picture in file F beside the clock.
-/// `--inbox` draws the window with what waits on you, in place of the screen.
+/// `--inbox` draws the window with what waits on you, in place of the screen. `--unfold shop#42` opens
+/// that issue's question, or its pick made without asking.
 enum Snapshot {
     private static var window: NSWindow?
 
@@ -65,7 +66,11 @@ enum Snapshot {
 
         if arguments.contains("--inbox") {
             let model = InboxModel(store: store)
-            if let first = value("--unfold"), let card = Inbox(store.status!).cards.first(where: { $0.name == first }) { model.unfolded = card.id }
+            if let first = value("--unfold") {
+                let inbox = Inbox(store.status!)
+                // A question's card, or else the first pick made without asking on that issue.
+                model.unfolded = inbox.cards.first(where: { $0.name == first })?.id ?? inbox.decided.first(where: { $0.name == first })?.id ?? ""
+            }
             draw(NSHostingView(rootView: InboxView(model: model).background(Color(nsColor: .windowBackgroundColor))),
                  size: value("--size") == nil ? CGSize(width: 480, height: 640) : size, to: path, after: 1)
             return
