@@ -4,7 +4,7 @@ import JigScreenCore
 
 /// Draws the screen into a PNG with no display and no permission. For the README and for checks.
 ///
-///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json|claude] [--no-queue] [--photos <folder> | --new | --flying [--at 12.5]] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--hide-names] [--inbox]
+///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json|claude] [--no-queue] [--photos <folder> | --new | --flying [--at 12.5]] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--hide-names] [--battery 18] [--inbox]
 ///
 /// `--clear` empties the waiting list, to show the screen with nothing waiting.
 /// `--new` keeps the background a new install starts with. Without it, the background is black.
@@ -15,6 +15,7 @@ import JigScreenCore
 /// `--cpu L` draws the processor line at load L, from 0 to 1.
 /// `--logo F` draws the picture in file F beside the clock.
 /// `--hide-names` draws the screen with the menu's **Hide names** on.
+/// `--battery P` draws it as a Mac on its battery at P percent. Without it, the picture has no battery.
 /// `--inbox` draws the window with what waits on you, in place of the screen. `--unfold shop#42` opens
 /// that issue's question, or its pick made without asking.
 enum Snapshot {
@@ -61,6 +62,7 @@ enum Snapshot {
                 file = StatusStore.enliven(StatusStore.crowded(file, workers: count, at: Date()), at: Date())
             }
             store.set(file)
+            store.battery = value("--battery").flatMap { Int($0) }.map { Battery(percent: $0, onBattery: true) }
         } catch {
             FileHandle.standardError.write(Data("snapshot: \(error.localizedDescription)\n".utf8))
             exit(1)

@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var icon: MenuBarIcon?
     private let hotKeys = HotKeyCenter()
     private let corner = HotCornerWatcher()
+    private let awake = KeepAwake()
     private var watching: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -74,6 +75,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The menu bar icon follows the status, also while the screen is away.
         store.$status.receive(on: DispatchQueue.main).sink { [weak self] status in self?.showAgents(status) }.store(in: &watching)
         store.startPolling(showing: false)
+        // The hold follows the status and the switch. The status comes once a minute while the screen is away.
+        store.$status.combineLatest(settings.$keepsAwake).receive(on: DispatchQueue.main)
+            .sink { [weak self] status, isOn in self?.holdAwake(status, isOn: isOn) }.store(in: &watching)
+        // A failed load brings no new status. Look again each minute, so a hold on old data lets go.
+        Timer.publish(every: 60, tolerance: 5, on: .main, in: .common).autoconnect()
+            .sink { [weak self] _ in guard let self else { return }; self.holdAwake(self.store.status, isOn: self.settings.keepsAwake) }
+            .store(in: &watching)
 
         hotKeys.onPress = { [weak self] in self?.toggle() }
         hotKeys.register(settings.hotKey)
@@ -234,6 +242,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(submenu("Hot corner", corners, detail: settings.hotCorner.label))
 
         menu.addItem(.separator())
+        let awake = action("Keep the Mac awake while agents work", #selector(toggleAwake))
+        awake.state = settings.keepsAwake ? .on : .off
+        menu.addItem(awake)
         let login = action("Launch at login", #selector(toggleLogin))
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
@@ -290,6 +301,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleNames() { settings.hidesNames.toggle() }
+
+    @objc private func toggleAwake() { settings.keepsAwake.toggle() }
+
+    /// Holds off idle sleep while a session on this Mac works, with the switch on. A file or a web address
+    /// shows agents on another computer, so this Mac's sleep does not stop them.
+    /// `isOn` comes from the publisher: the setting itself changes only after it publishes.
+    private func holdAwake(_ status: StatusFile?, isOn: Bool) {
+        let now = Date()
+        let board = settings.source.isThisMac ? status.map { Board($0, now: now) } : nil
+        awake.hold(Power.holdsAwake(isOn: isOn, board: board, now: now))
+    }
 
     /// Picks the sound, and plays it once so the owner hears it.
     @objc private func pickSound(_ item: NSMenuItem) {

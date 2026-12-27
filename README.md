@@ -142,6 +142,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 | **Logo** | A picture to the left of the time. You pick the file: PNG, JPEG, SVG or PDF. None at first. |
 | **Hot key** | A key that shows the screen from anywhere, and closes it. You pick it. None at first. |
 | **Hot corner** | A corner of the display. Rest the pointer there and the screen shows. Off at first. |
+| **Keep the Mac awake while agents work** | Holds off the Mac's idle sleep while at least one session works, and lets go when none does. A blocked or done session does not count. The display still sleeps, so it stays your lock. Only with Jig or Claude Code on this Mac as the source. Off at first. |
 | **Launch at login** | Starts Jig Screen when you log in. Homebrew's service does that too, so you don't need both. |
 
 The screen does not show by itself while a video, a call or a presentation keeps the display
@@ -421,6 +422,8 @@ A snapshot takes more options:
 - With Claude Code as the source, a session whose turn ended shows as done, also when it left work running.
 - The amber on an empty fleet slot needs a Jig newer than 0.48.2. An older one starts a slot's time over at each look for an issue.
 - Jig has no failed state yet, so **failed** is 0 with Jig's own data.
+- **Keep the Mac awake** does not work with the lid closed: that needs an administrator's helper. With a file or a web address as the source, it holds nothing, because those agents run on another computer.
+- The battery line shows on a Mac on its battery at 20% or less, while a session works. A Mac with no battery never shows it. With a file or a web address as the source, it does not show.
 - The app is not notarized. A Mac that did not build it will refuse to open it. Homebrew and
   `make install` both build it on your Mac.
 

@@ -9,6 +9,8 @@ final class StatusStore: ObservableObject {
     @Published private(set) var problem: String?
     /// Each agent's tool calls, minute by minute, kept from one load to the next.
     @Published private(set) var log = ActivityLog()
+    /// This Mac's battery, read with each status. Nil: no battery, or the agents run on another computer.
+    @Published var battery: Battery?
     private var logSource: DataSource?
 
     private var timer: Timer?
@@ -47,6 +49,7 @@ final class StatusStore: ObservableObject {
         // Claude Code's transcripts hold the minutes before the app started too. No need to count here.
         if let history { log = ActivityLog(history, at: now) } else { log.record(file, at: now) }
         status = file
+        battery = source.isThisMac ? KeepAwake.battery() : nil
         problem = nil
     }
 

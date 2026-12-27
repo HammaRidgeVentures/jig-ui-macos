@@ -25,6 +25,9 @@ enum DataSource: Equatable {
         case .url(let url): return url
         }
     }
+
+    /// True: the agents run on this Mac, so its sleep and its battery matter to them.
+    var isThisMac: Bool { self == .claude || self == .jig }
 }
 
 /// The app's settings, kept in UserDefaults.
@@ -57,6 +60,9 @@ final class Settings: ObservableObject {
 
     /// The screen shows no session's title, project, question or issue number, for people who walk by. Off at first.
     @Published var hidesNames: Bool { didSet { defaults.set(hidesNames, forKey: "hidesNames") } }
+
+    /// Hold off the Mac's idle sleep while at least one session works. Off at first.
+    @Published var keepsAwake: Bool { didSet { defaults.set(keepsAwake, forKey: "keepsAwake") } }
 
     /// The system sound the screen plays as a session starts to wait on the owner. Nil: none, at first.
     @Published var sound: String? { didSet { defaults.set(sound, forKey: "sound") } }
@@ -103,6 +109,7 @@ final class Settings: ObservableObject {
         showsJigTip = defaults.object(forKey: "showsJigTip") as? Bool ?? true
         hidesNames = defaults.bool(forKey: "hidesNames")
         sound = defaults.string(forKey: "sound")
+        keepsAwake = defaults.bool(forKey: "keepsAwake")
     }
 
     /// Reads the logo's file again, so a changed picture shows.

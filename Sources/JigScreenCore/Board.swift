@@ -511,6 +511,8 @@ public struct Board: Equatable {
         static let repoGap = 3.0
         /// The plan limits' line in the footer.
         static let limits = 42.0
+        /// The low battery's line in the footer.
+        static let battery = 24.0
         /// The most repos with a row. The rest are a "+ N more" line.
         public static let repoLimit = 6
     }
@@ -520,7 +522,8 @@ public struct Board: Equatable {
     public func showsTip(hasJig: Bool, isOn: Bool) -> Bool { isOn && !hasJig && !hasQueue && !blocked.isEmpty }
 
     /// `tip`: the line that says what Jig adds shows under the blocked list.
-    public func layout(room: Double = Layout.room, tip: Bool = false) -> Layout {
+    /// `battery`: the low battery's line shows in the footer.
+    public func layout(room: Double = Layout.room, tip: Bool = false, battery: Bool = false) -> Layout {
         let shownBlocked = min(3, blocked.count)
         var room = room
         if shownBlocked > 0 {
@@ -530,6 +533,7 @@ public struct Board: Equatable {
         }
         room -= Layout.heading  // "Working" always shows, with a line when nobody works.
         if !limits.isEmpty { room -= Layout.limits }
+        if battery { room -= Layout.battery }
         room -= Double(min(fleets.count, Layout.fleetLimit)) * Layout.fleetLine
         if fleets.count > Layout.fleetLimit { room -= Layout.fleetLine }
 

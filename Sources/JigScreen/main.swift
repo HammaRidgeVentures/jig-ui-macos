@@ -23,7 +23,7 @@ if CommandLine.arguments.contains(where: ["--help", "-h"].contains) {
     exit(0)
 }
 let flags = ["--status", "--snapshot", "--film", "--icon-frames", "--check-menu", "--preview", "--inbox", "--size", "--source",
-             "--no-queue", "--photos", "--new", "--flying", "--at", "--clear", "--agents", "--cpu", "--logo", "--unfold", "--hide-names"]
+             "--no-queue", "--photos", "--new", "--flying", "--at", "--clear", "--agents", "--cpu", "--logo", "--unfold", "--hide-names", "--battery"]
 if let unknown = CommandLine.arguments.dropFirst().first(where: { $0.hasPrefix("--") && !flags.contains($0) }) {
     FileHandle.standardError.write(Data("jig-screen: \(unknown) is no option.\n\n\(help)\n".utf8))
     exit(64)

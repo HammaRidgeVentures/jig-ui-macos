@@ -42,7 +42,8 @@ struct SaverRootView: View {
                                     openInbox: store.status?.hasInbox == true && !settings.hidesNames ? session.openInbox : nil,
                                     showLog: settings.hidesNames ? nil : session.showLog,
                                     aboutJig: tip ? session.aboutJig : nil,
-                                    startWork: hasJig ? session.startWork : nil)
+                                    startWork: hasJig ? session.startWork : nil,
+                                    lowBattery: board.flatMap { Power.warning(battery: store.battery, working: $0.workers.count) })
                             .offset(x: -drift.width, y: -drift.height)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     }

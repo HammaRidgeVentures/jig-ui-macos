@@ -20,13 +20,15 @@ struct StatusPanel: View {
     var aboutJig: (() -> Void)? = nil
     /// A click on a to-do count opens a new session in that repo, with `/jig:next` typed in. Nil: no link.
     var startWork: ((Board.Start) -> Void)? = nil
+    /// The amber line for a low battery while agents work: "Battery 18%. 2 agents work. Plug in." Nil: none.
+    var lowBattery: String? = nil
 
     private func size(_ points: CGFloat) -> CGFloat { points * scale }
 
     var body: some View {
         VStack(alignment: .leading, spacing: size(16)) {
             if let board {
-                let layout = board.layout(room: room, tip: aboutJig != nil)
+                let layout = board.layout(room: room, tip: aboutJig != nil, battery: lowBattery != nil)
                 counts(board)
                 if layout.blocked > 0 {
                     VStack(alignment: .leading, spacing: size(9)) {
@@ -287,6 +289,11 @@ struct StatusPanel: View {
                 }
             }
             if !board.limits.isEmpty { limits(board) }
+            if let lowBattery {
+                Text(lowBattery)
+                    .font(.system(size: size(15), weight: .semibold))
+                    .foregroundStyle(Ink.amber)
+            }
             Text("updated \(Elapsed.short(from: board.updatedAt, to: now)) ago" + (board.failed > 0 ? " · \(board.failed) failed" : "")
                  + (board.limitsOld ? " · limits \(board.limitsAt.map { Elapsed.short(from: $0, to: now) + " old" } ?? "old")" : ""))
                 .font(.system(size: size(14)))

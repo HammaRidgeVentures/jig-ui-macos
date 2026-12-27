@@ -799,5 +799,30 @@ check("sound: a session that asks again after an answer plays again", [true, fal
        asksAgain.update(blocked: [], now: now.addingTimeInterval(80)),
        asksAgain.update(blocked: waiting(["a"]), now: now.addingTimeInterval(95))])
 
+// Keep the Mac awake, and the low battery's line.
+func working(_ names: [String], blocked: [String] = [], at: Date = now) -> Board {
+    let items = names.map { StatusFile.Item(id: "w:\($0)", title: $0, kind: .task, state: .working, agent: $0, startedAt: at) }
+        + blocked.map { StatusFile.Item(id: "session:\($0)", title: $0, kind: .question, state: .waitingUser, agent: $0) }
+    let agents = names.map { StatusFile.Agent(name: $0, currentItemId: "w:\($0)", lastHeartbeat: at, activity: "Bash", toolCalls: 1) }
+    return Board(StatusFile(updatedAt: at, items: items, agents: agents), now: at)
+}
+check("awake: holds while a session works", true, Power.holdsAwake(isOn: true, board: working(["a"]), now: now))
+check("awake: not with the switch off", false, Power.holdsAwake(isOn: false, board: working(["a"]), now: now))
+check("awake: not when no session works", false, Power.holdsAwake(isOn: true, board: working([]), now: now))
+check("awake: a blocked session does not count", false, Power.holdsAwake(isOn: true, board: working([], blocked: ["b"]), now: now))
+check("awake: lets go on old data", false, Power.holdsAwake(isOn: true, board: working(["a"]), now: now.addingTimeInterval(600)))
+check("awake: lets go with no status", false, Power.holdsAwake(isOn: true, board: nil, now: now))
+let low = Battery(percent: 18, onBattery: true)
+check("battery: the line, as the issue words it", "Battery 18%. 2 agents work. Plug in.", Power.warning(battery: low, working: 2))
+check("battery: one agent", "Battery 20%. 1 agent works. Plug in.", Power.warning(battery: Battery(percent: 20, onBattery: true), working: 1))
+check("battery: none above 20%", nil, Power.warning(battery: Battery(percent: 21, onBattery: true), working: 2))
+check("battery: none on the charger", nil, Power.warning(battery: Battery(percent: 5, onBattery: false), working: 2))
+check("battery: none with no agent at work", nil, Power.warning(battery: low, working: 0))
+check("battery: none on a Mac with no battery", nil, Power.warning(battery: nil, working: 2))
+check("battery: the sample has agents at work for the line", true, Power.warning(battery: low, working: board.workers.count) != nil)
+check("battery: its line takes room from the lists", true,
+      board.layout(room: 300, battery: true).finished + board.layout(room: 300, battery: true).repos
+        <= board.layout(room: 300).finished + board.layout(room: 300).repos)
+
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)
