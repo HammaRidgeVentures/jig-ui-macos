@@ -475,5 +475,20 @@ check("background: a new install starts with the built-in pictures", .builtIn, B
 check("background: a color that was picked stays", .solid, BackgroundKind.start(saved: "solid"))
 check("background: a photo folder that was picked stays", .slideshow, BackgroundKind.start(saved: "slideshow"))
 
+check("background: the workshop that was picked stays", .workshop, BackgroundKind.start(saved: "workshop"))
+check("background: every screensaver has a name in the menu", 4, Set(BackgroundKind.allCases.map(\.label)).count)
+
+// The workshop screensaver: one bench for each session, in the panel's order.
+let shop = Workshop(board, now: now)
+check("workshop: blocked first, then working, then done", [.blocked, .blocked, .stalled, .stalled, .steady, .steady, .busy, .done], shop.benches.map(\.mood))
+check("workshop: a bench has its project's name, with no number", ["shop", "docs", "shop", "feeds", "site", "news", "shop", "shop"], shop.benches.map(\.label))
+check("workshop: every session has a bench", 0, shop.hidden)
+check("workshop: a name gives the same number on every run", 3617, Workshop.seed("shop"))
+let small = Workshop(board, now: now, most: 6)
+check("workshop: a full room keeps the blocked and the working, and counts the rest", [2, 2, 0], [small.hidden, small.benches.filter { $0.mood == .blocked }.count, small.benches.filter { $0.mood == .done }.count])
+check("workshop: up to three benches stand in one row", [3, 0], [Workshop.rows(3).front, Workshop.rows(3).back])
+check("workshop: more make two rows, the front one first", [4, 3, 6, 6], [Workshop.rows(7).front, Workshop.rows(7).back, Workshop.rows(12).front, Workshop.rows(12).back])
+check("workshop: an empty board is an empty room", true, Workshop(Board(StatusFile(updatedAt: now, items: [], agents: []), now: now), now: now) == .empty)
+
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

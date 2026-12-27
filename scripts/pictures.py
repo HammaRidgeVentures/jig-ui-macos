@@ -2,7 +2,7 @@
 
     python3 scripts/pictures.py <JigScreen> <docs>
 
-The four photos go into one picture, two by two. Every color is changed to sRGB, so a browser shows what the app shows.
+The four photos go into one picture, two by two, and the two workshop pictures into one, side by side. Every color is changed to sRGB, so a browser shows what the app shows.
 """
 import glob
 import io
@@ -41,6 +41,8 @@ with tempfile.TemporaryDirectory() as shots:
     wanted["screen-jig"] = ["--photos", f"{shots}/1", *logo]
     wanted["panel-12"] = ["--no-queue", "--agents", "12"]
     wanted["screen-12"] = ["--no-queue", "--clear", "--agents", "12", "--photos", f"{shots}/1", *logo]
+    wanted["workshop"] = ["--no-queue", "--clear", "--workshop", *logo]
+    wanted["workshop-waits"] = ["--no-queue", "--workshop", *logo]
     wanted["inbox"] = ["--inbox"]
     runs = [subprocess.Popen([jig, "--snapshot", f"{shots}/{name}.png", *flags]) for name, flags in wanted.items()]
     if any([run.wait() for run in runs]):
@@ -52,6 +54,11 @@ with tempfile.TemporaryDirectory() as shots:
     for n, image in enumerate(four):
         grid.paste(image, (n % 2 * (w + gap), n // 2 * (h + gap)))
     grid.save(f"{docs}/photos.jpg", quality=86, optimize=True, progressive=True)
+    two = [picture(f"{shots}/{name}.png", 1000) for name in ("workshop", "workshop-waits")]
+    pair = Image.new("RGB", (2 * w + gap, two[0].height), (255, 255, 255))
+    for n, image in enumerate(two):
+        pair.paste(image, (n * (w + gap), 0))
+    pair.save(f"{docs}/workshop.jpg", quality=88, optimize=True, progressive=True)
     for name in ("screen", "screen-jig"):
         picture(f"{shots}/{name}.png", 1920).save(f"{docs}/{name}.png", optimize=True)
     picture(f"{shots}/screen-12.png", 1920).save(f"{docs}/screen-12.jpg", quality=88, optimize=True, progressive=True)

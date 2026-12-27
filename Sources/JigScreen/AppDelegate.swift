@@ -140,20 +140,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(tip)
         }
 
+        // The screensavers first, then what each one can change.
         let background = NSMenu()
+        for kind in [BackgroundKind.workshop, .builtIn, .slideshow] {
+            let item = action(kind.label, #selector(pickScreensaver(_:)))
+            item.representedObject = kind.rawValue
+            item.state = settings.background == kind ? .on : .off
+            background.addItem(item)
+        }
+        let colors = NSMenu()
         for color in Settings.colors {
             let item = action(color.name, #selector(pickColor(_:)))
             item.representedObject = color.hex
             item.state = settings.background == .solid && settings.solidColor == color.hex ? .on : .off
-            background.addItem(item)
+            colors.addItem(item)
         }
+        let plain = submenu(BackgroundKind.solid.label, colors, detail: Settings.colors.first { $0.hex == settings.solidColor }?.name ?? "")
+        plain.state = settings.background == .solid ? .on : .off
+        background.addItem(plain)
         background.addItem(.separator())
-        let builtIn = action("Built-in pictures", #selector(pickBuiltIn))
-        builtIn.state = settings.background == .builtIn ? .on : .off
-        background.addItem(builtIn)
-        let photos = action("Your photos", #selector(pickSlideshow))
-        photos.state = settings.background == .slideshow ? .on : .off
-        background.addItem(photos)
         let folderName = settings.photoFolder.map { ($0 as NSString).lastPathComponent }
         background.addItem(action(folderName.map { "Photo folder: \($0)…" } ?? "Choose a photo folder…", #selector(pickFolder)))
         let pace = NSMenu()
@@ -164,7 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             pace.addItem(item)
         }
         background.addItem(submenu("Each picture stays", pace, detail: "\(settings.secondsPerPhoto) s"))
-        menu.addItem(submenu("Background", background, detail: [.solid: "Color", .builtIn: "Built-in", .slideshow: "Photos"][settings.background] ?? ""))
+        menu.addItem(submenu("Screensaver", background, detail: settings.background.label))
 
         let logo = NSMenu()
         logo.addItem(action(settings.logoPath == nil ? "Choose a logo…" : "Change the logo…", #selector(pickLogo)))
@@ -325,10 +330,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings.background = .solid
     }
 
-    @objc private func pickBuiltIn() { settings.background = .builtIn }
-
-    @objc private func pickSlideshow() {
-        if settings.photoFolder == nil { pickFolder() } else { settings.background = .slideshow }
+    @objc private func pickScreensaver(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let kind = BackgroundKind(rawValue: raw) else { return }
+        // Your photos need a folder first.
+        if kind == .slideshow, settings.photoFolder == nil { pickFolder() } else { settings.background = kind }
     }
 
     @objc private func pickFolder() {

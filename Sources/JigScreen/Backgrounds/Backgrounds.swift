@@ -1,7 +1,8 @@
 import JigScreenCore
 import SwiftUI
 
-/// A background for the screen. To add one: write a type that conforms, and list it in `Backgrounds.all`.
+/// A screensaver: what the screen shows behind the clock and the panel. To add one: add a case to
+/// `BackgroundKind`, write a type that conforms, and list it in `Backgrounds.all`. The menu lists every kind.
 protocol SaverBackground {
     /// The value kept in the settings.
     var kind: BackgroundKind { get }
@@ -13,7 +14,8 @@ protocol SaverBackground {
 
 enum Backgrounds {
     static func all(_ settings: Settings) -> [SaverBackground] {
-        [SolidBackground(color: Color(nsColor: NSColor(hex: settings.solidColor))),
+        [WorkshopBackground(),
+         SolidBackground(color: Color(nsColor: NSColor(hex: settings.solidColor))),
          SlideshowBackground(kind: .builtIn, folder: builtInFolder, seconds: settings.secondsPerPhoto,
                              fallback: Color(nsColor: NSColor(hex: settings.solidColor))),
          SlideshowBackground(kind: .slideshow, folder: settings.photoFolder, seconds: settings.secondsPerPhoto,
@@ -28,7 +30,7 @@ enum Backgrounds {
 
     static func current(_ settings: Settings) -> SaverBackground {
         let all = all(settings)
-        return all.first { $0.kind == settings.background } ?? all[0]
+        return all.first { $0.kind == settings.background } ?? all[1]
     }
 }
 
