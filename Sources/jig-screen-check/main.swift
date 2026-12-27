@@ -443,6 +443,25 @@ do {
     check("claude: a background session that ended today is done", ["Done today"], ran.finished.map(\.title))
     check("claude: only today's failures count", 1, ran.failed)
 
+    // A light on a title says how the turn ended. Claude Code's list says only that the session rests.
+    write("sessions/31.json", #"{"sessionId":"s-red","statusUpdatedAt":\#(ms(240))}"#)
+    write("projects/any-folder/s-green.jsonl", tool("Edit", 950) + result(940))
+    let lit = try ClaudeSession.list(Data("""
+    [{"sessionId":"s-red","pid":31,"cwd":"\(shop)","name":"🔴 Post the video","startedAt":\(ms(9000)),"status":"idle"},
+     {"sessionId":"s-blue","pid":32,"cwd":"/gone/a","name":"🔵 Build the app","startedAt":\(ms(8000)),"status":"idle"},
+     {"sessionId":"s-green","pid":33,"cwd":"/gone/docs","name":"🟢 Tidy the guide","startedAt":\(ms(7000)),"status":"idle"},
+     {"sessionId":"s-again","pid":34,"cwd":"/gone/b","name":"🔴 Asked, then answered","startedAt":\(ms(60)),"status":"busy"}]
+    """.utf8))
+    let lights = Board(ClaudeReader(home: home).status(lit, now: t), now: t)
+    check("claude: a turn that ended with an ask (🔴) is blocked", ["Post the video"], lights.blocked.map(\.title))
+    check("claude: it waits for you, since its turn ended", ["shop · waits for you"], lights.blocked.map(\.origin))
+    check("claude: how long it has asked", [t.addingTimeInterval(-240)], lights.blocked.map(\.since))
+    check("claude: it is a question, not a permission", [.question], lights.blocked.map(\.kind))
+    check("claude: work left running (🔵) is at work, and so is an old 🔴 that is busy again",
+          ["Asked, then answered", "Build the app"], lights.workers.map(\.task).sorted())
+    check("claude: work left running is not stalled", [false, false], lights.workers.map(\.stalled))
+    check("claude: a turn that ended done (🟢) is done", ["Tidy the guide"], lights.finished.map(\.title))
+
     // The next load reads only what was added, and a half-written line waits for its end.
     let handle = try FileHandle(forWritingTo: home.appendingPathComponent(mine))
     try handle.seekToEnd()

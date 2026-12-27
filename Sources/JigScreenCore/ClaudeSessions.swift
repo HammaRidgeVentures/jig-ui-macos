@@ -80,7 +80,9 @@ public final class ClaudeReader {
             switch state {
             case .waitingUser:
                 if session.pid == nil, age > ClaudeReader.blockedFor { continue }
-                items.append(.init(id: item, title: title(session, notes), kind: session.waitingFor == "input needed" ? .question : .approval,
+                // A turn that ended with an ask is a question. So is a prompt for words.
+                let asks = session.status == "idle" || session.waitingFor == "input needed"
+                items.append(.init(id: item, title: title(session, notes), kind: asks ? .question : .approval,
                                    state: .waitingUser, agent: name(id, session.cwd), waitingSince: changed,
                                    reason: ClaudeReader.reason(session.waitingFor)))
             case .working:
@@ -114,7 +116,13 @@ public final class ClaudeReader {
         switch session.status {
         case "busy": return .working
         case "waiting": return .waitingUser
-        case "idle" where session.state == nil || session.state == "done": return .done
+        case "idle" where session.state == nil || session.state == "done":
+            // Its turn ended. A light on its title says how: it asks you, or work it left still runs.
+            switch light(of: session.name) {
+            case "🔴": return .waitingUser
+            case "🔵": return .working
+            default: return .done
+            }
         default: break
         }
         switch session.state {
@@ -124,6 +132,12 @@ public final class ClaudeReader {
         case "failed": return .failed
         default: return nil
         }
+    }
+
+    /// The light a session's title starts with: 🔴, 🔵 or 🟢. Jig puts it there when a turn ends.
+    static func light(of name: String?) -> Character? {
+        guard let first = name?.drop(while: \.isWhitespace).first, "🔴🔵🟢".contains(first) else { return nil }
+        return first
     }
 
     /// Why it waits, in plain words.
@@ -137,7 +151,10 @@ public final class ClaudeReader {
     }
 
     private func title(_ session: ClaudeSession, _ notes: Notes) -> String {
-        let name = (session.name ?? "").components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        // The light says which list the session is on. It is no part of the title.
+        let words = (session.name ?? "").components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
+        let name = (ClaudeReader.light(of: words.first) == nil ? words : [String(words[0].dropFirst())] + words.dropFirst())
+            .filter { !$0.isEmpty }.joined(separator: " ")
         // Before it has a title, a session's name is made from its folder's name. That says nothing here.
         return name.isEmpty || notes.nameIsMadeUp ? "New session" : name
     }
