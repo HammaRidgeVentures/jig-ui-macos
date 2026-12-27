@@ -1,11 +1,46 @@
 import JigScreenCore
 import SwiftUI
 
-/// One frame of the flying workbenches: the workshop's benches, each on two small jets, crossing a night sky.
+/// The flying workbenches: a flock of woodworking benches crosses a night sky, each on two small jets.
+/// A robot works at a bench for each session. It planes, saws or uses a mallet while the session
+/// works, sleeps when the session stalls, and waves when the session waits on the owner.
+/// A done session's bench carries a finished birdhouse. The other benches fly with nobody at them.
+struct FlyingBackground: SaverBackground {
+    var kind: BackgroundKind { .flying }
+    var needsBacking: Bool { true }
+    // A bench that flies behind the panel would show through its words.
+    var backing: Double { 0.94 }
+    func view(screenIndex: Int, muted: Bool) -> AnyView { AnyView(FlyingView(muted: muted)) }
+}
+
+struct FlyingView: View {
+    let muted: Bool
+    @EnvironmentObject private var store: StatusStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A picture drawn for the docs stops the moves at this second, so two runs draw the same picture.
+    static var frozenAt: Double?
+
+    var body: some View {
+        // The cast changes once a second at most. The moves are drawn 30 times a second.
+        TimelineView(.periodic(from: .now, by: 1)) { slow in
+            let shop = store.status.map { Workshop(Board($0, now: slow.date), now: slow.date) } ?? .empty
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || FlyingView.frozenAt != nil)) { fast in
+                // The owner asked macOS to reduce motion: one still picture.
+                let time = FlyingView.frozenAt ?? (reduceMotion ? 12.5 : fast.date.timeIntervalSinceReferenceDate)
+                Canvas { context, size in
+                    FlyingScene(shop: shop, muted: muted, time: time, size: size).draw(in: context)
+                }
+            }
+        }
+    }
+}
+
+/// One frame of the flying workbenches.
 ///
 /// A bench flies from left to right at its own height and speed, and its robot works on the way.
 /// A bench whose session waits on the owner stops in the middle and hovers there, in front of the others.
-/// The benches pass behind the clock and the panel (`WorkshopBackground.backing`).
+/// The sky always has a flock in it: benches with nobody at them fill it up to `FlyingScene.flock`.
+/// The benches pass behind the clock and the panel (`FlyingBackground.backing`).
 /// Every place comes from `time` and the bench's own number, so a frame can be drawn again.
 struct FlyingScene {
     let shop: Workshop
@@ -14,8 +49,10 @@ struct FlyingScene {
     let time: Double
     let size: CGSize
 
-    /// The benches are the workshop's own.
-    private var art: WorkshopScene { WorkshopScene(shop: shop, muted: muted, time: time, size: size) }
+    /// The fewest benches in the sky. A session's bench has a robot. The rest have nobody at them.
+    static let flock = 10
+
+    private var art: BenchArt { BenchArt(muted: muted, time: time) }
 
     /// A number from 0 to 1 that a bench keeps: its own share of `turn`.
     private func part(_ seed: Int, _ turn: Double) -> Double {
@@ -36,16 +73,17 @@ struct FlyingScene {
         // Each bench has a height of its own, so two benches never fly as one for long. The order is by
         // the benches' own numbers, so a bench changes height only when a session comes or goes.
         let order = flying.sorted { (part($0.seed, 0.754877), $0.id) < (part($1.seed, 0.754877), $1.id) }
-        var flights = order.enumerated().map { index, bench -> (bench: Workshop.Bench, depth: Double, lane: Double) in
-            (bench, 0.62 + 0.5 * part(bench.seed, 0.6180339), (Double(index) + 0.5) / Double(order.count))
+        var flights = order.enumerated().map { index, bench -> (bench: Workshop.Bench?, seed: Int, depth: Double, lane: Double) in
+            (bench, bench.seed, 0.74 + 0.38 * part(bench.seed, 0.6180339), (Double(index) + 0.5) / Double(order.count))
         }
-        if flights.isEmpty && waiting.isEmpty {
-            // Nobody is in: one empty bench drifts by, its lamp off.
-            fly(nil, seed: 4242, depth: 0.95, lane: 0.5, base: base, s: s, in: context, art: art)
+        // The rest of the flock: benches with nobody at them, most of them farther off than a session's bench.
+        for extra in 0..<max(0, FlyingScene.flock - count) {
+            let seed = 7001 + extra * 613
+            flights.append((nil, seed, 0.42 + 0.40 * part(seed, 0.6180339), (Double(extra) * 0.6180339 + 0.12).truncatingRemainder(dividingBy: 1)))
         }
         flights.sort { $0.depth < $1.depth }
         for flight in flights {
-            fly(flight.bench, seed: flight.bench.seed, depth: flight.depth, lane: flight.lane, base: base, s: s, in: context, art: art)
+            fly(flight.bench, seed: flight.seed, depth: flight.depth, lane: flight.lane, base: base, s: s, in: context, art: art)
         }
 
         // The ones that wait on the owner hover side by side, clear of the panel.
@@ -57,7 +95,7 @@ struct FlyingScene {
         for (index, bench) in waiting.enumerated() {
             let bob = 7 * s * sin(time * 1.1 + Double(index) * 1.9)
             let at = CGPoint(x: left + slot * (CGFloat(index) + 0.5), y: size.height * 0.60 + bob)
-            place(bench, at: at, u: u, tilt: 0, thrust: 0.55, in: context, art: art)
+            place(bench, seed: bench.seed, at: at, u: u, tilt: 0, thrust: 0.55, in: context, art: art)
         }
 
         if shop.hidden > 0 {
@@ -69,7 +107,7 @@ struct FlyingScene {
     /// One bench on its way across. Its speed and its place in the line come from its own number,
     /// so it keeps them for as long as its session keeps its name. `lane`: its height, from 0 (top) to 1.
     private func fly(_ bench: Workshop.Bench?, seed: Int, depth: Double, lane: Double, base: CGFloat, s: CGFloat,
-                     in context: GraphicsContext, art: WorkshopScene) {
+                     in context: GraphicsContext, art: BenchArt) {
         let u = base * CGFloat(depth)
         let pad = 190 * u
         let span = size.width + 2 * pad
@@ -93,12 +131,12 @@ struct FlyingScene {
             context.fill(Path(ellipseIn: CGRect(x: puff.x - r, y: puff.y - r, width: 2 * r, height: 2 * r)),
                          with: .color(art.ink(0.75, 0.78, 0.88, 0.16 * (1 - q) * thrust)))
         }
-        place(bench, at: CGPoint(x: x, y: lane + bob), u: u, tilt: tilt, thrust: thrust, in: context, art: art)
+        place(bench, seed: seed, at: CGPoint(x: x, y: lane + bob), u: u, tilt: tilt, thrust: thrust, in: context, art: art)
     }
 
     /// Draws a bench with its middle at `at`, and its name under it.
-    private func place(_ bench: Workshop.Bench?, at: CGPoint, u: CGFloat, tilt: Double, thrust: Double,
-                       in context: GraphicsContext, art: WorkshopScene) {
+    private func place(_ bench: Workshop.Bench?, seed: Int, at: CGPoint, u: CGFloat, tilt: Double, thrust: Double,
+                       in context: GraphicsContext, art: BenchArt) {
         context.drawLayer { c in
             var c = c
             c.translateBy(x: at.x, y: at.y)
@@ -106,7 +144,7 @@ struct FlyingScene {
             // The bench's own units start at its feet. Its middle is 60 up.
             c.translateBy(x: 0, y: 60 * u)
             c.scaleBy(x: u, y: u)
-            art.parts(bench, in: c, thrust: thrust)
+            art.parts(bench, seed: seed, in: c, thrust: thrust)
         }
         if let bench, !bench.label.isEmpty {
             let font = max(12, min(20, 15 * u))
@@ -118,7 +156,7 @@ struct FlyingScene {
 
     // MARK: The sky
 
-    private func sky(in context: GraphicsContext, art: WorkshopScene, s: CGFloat) {
+    private func sky(in context: GraphicsContext, art: BenchArt, s: CGFloat) {
         context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
             Gradient(colors: [art.ink(0.020, 0.030, 0.085), art.ink(0.070, 0.075, 0.190), art.ink(0.150, 0.115, 0.250)]),
             startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))

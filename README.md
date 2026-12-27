@@ -30,9 +30,9 @@ When a session needs you, the photo turns gray, so the red stands out. You answe
 
 ![The screen with a question, a permission and a stalled session, over a photo that turned gray](docs/screen.png)
 
-Or pick a screensaver that moves. Each session is a robot at a workbench, and the workbenches fly:
+Or pick the screensaver that moves. A flock of woodworking benches flies across the night, with a robot at work for each session:
 
-![Four robots at their workbenches fly across a night sky, past the moon and the clouds](docs/flying.webp)
+![Woodworking benches fly across a night sky, past the moon and the clouds. Robots plane and saw at four of them](docs/flying.webp)
 
 With 12 agents at work, a project with one agent becomes a cell in a grid:
 
@@ -130,7 +130,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 | **Data source** | Where the status comes from. The app picks one at the first start. See below. |
 | **What is Jig?** | Opens Jig's page. It shows on a Mac with no Jig. |
 | **Jig line on the screen** | The small line under the blocked list that says what Jig adds. Turn it off here. It shows on a Mac with no Jig. |
-| **Screensaver** | What the screen shows behind the clock and the panel: the flying workbenches, the workshop, the built-in pictures, your own photos, or a plain color. |
+| **Screensaver** | What the screen shows behind the clock and the panel: the flying workbenches, the built-in pictures, your own photos, or a plain color. |
 | **Logo** | A picture to the left of the time. You pick the file: PNG, JPEG, SVG or PDF. None at first. |
 | **Hot key** | A key that shows the screen from anywhere, and closes it. You pick it. None at first. |
 | **Hot corner** | A corner of the display. Rest the pointer there and the screen shows. Off at first. |
@@ -310,25 +310,24 @@ Anything can write this file, so the screen can show agents that are not Claude 
 
 Pick one in the menu, under **Screensaver**. Each one shows behind the clock and the panel.
 
-- **Flying workbenches.** Each session is a robot at a workbench, and the workbenches fly across a
-  night sky, each on two small jets:
-  - The robot hammers, saws or sands while the session works. It is faster when the session calls tools.
+- **Flying workbenches.** A flock of woodworking benches flies across a night sky, each on two small
+  jets. A robot works at a bench for each session:
+  - It planes, saws or swings a mallet while the session works. It is faster when the session calls tools.
   - It sleeps when the session stalls, and its bench hangs to one side.
   - When the session waits on you, its bench stops in the middle of the screen. The robot waves, under a red question mark.
-  - A done session's bench carries the finished piece, with a green mark.
+  - A done session's bench carries a finished birdhouse, with a green mark.
 
-  The benches pass behind the clock and the panel. The sky holds 12 of them.
-- **Workshop.** The same robots and benches, in a quiet room. Nothing crosses the screen: each bench
-  stays in its place.
+  The sky always has at least 10 benches in it: the ones with nobody at them fill it up. The benches
+  pass behind the clock and the panel. Up to 12 sessions get a robot.
 
-  ![The workshop: four robots at their benches, and the same room in gray while two sessions wait on you](docs/workshop.jpg)
+  ![The flying workbenches at work, and the same sky in gray while two sessions wait on you](docs/flying.jpg)
 - **Built-in pictures.** Four abstract ones, one after another. A new install starts with them.
 - **Your photos.** Choose a folder. The app shows its photos in a random order, each with a
   slow pan and zoom (the Ken Burns effect) and a cross-fade. It reads the folders inside it too.
 - **Plain color.** Four dark colors.
 
 When a session needs you, every screensaver turns gray, so the red stands out.
-With **Reduce motion** on in macOS, the two that move stand still.
+With **Reduce motion** on in macOS, the benches stand still.
 
 The built-in pictures are in [`mock/photos`](mock/photos). You can use them.
 
@@ -363,7 +362,7 @@ A snapshot takes more options:
 "$(swift build --show-bin-path)/JigScreen" --snapshot out.png --size 1440x900 --source status.json --photos ~/Pictures --clear --agents 12 --logo logo.png
 ```
 
-`--flying` and `--workshop` draw those screensavers, and `--at 12.5` picks the moment in their moves.
+`--flying` draws the flying workbenches, and `--at 12.5` picks the moment in their moves.
 `--source claude` draws your own sessions. `--no-queue` draws the sample as a Mac with no Jig shows it.
 
 ## Limits

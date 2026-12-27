@@ -21,7 +21,7 @@ extension SaverBackground {
 
 enum Backgrounds {
     static func all(_ settings: Settings) -> [SaverBackground] {
-        [WorkshopBackground(), WorkshopBackground(flying: true),
+        [FlyingBackground(),
          SolidBackground(color: Color(nsColor: NSColor(hex: settings.solidColor))),
          SlideshowBackground(kind: .builtIn, folder: builtInFolder, seconds: settings.secondsPerPhoto,
                              fallback: Color(nsColor: NSColor(hex: settings.solidColor))),
@@ -37,7 +37,7 @@ enum Backgrounds {
 
     static func current(_ settings: Settings) -> SaverBackground {
         let all = all(settings)
-        return all.first { $0.kind == settings.background } ?? all[2]
+        return all.first { $0.kind == settings.background } ?? all[1]
     }
 }
 

@@ -2,8 +2,8 @@
 
     python3 scripts/pictures.py <JigScreen> <docs>
 
-The four photos go into one picture, two by two, and the two workshop pictures into one, side by side.
-The flying workbenches get a short moving picture. Every color is changed to sRGB, so a browser shows what the app shows.
+The four photos go into one picture, two by two, and two pictures of the flying workbenches into one, side by side.
+The flying workbenches get a short moving picture too. Every color is changed to sRGB, so a browser shows what the app shows.
 """
 import glob
 import io
@@ -42,8 +42,8 @@ with tempfile.TemporaryDirectory() as shots:
     wanted["screen-jig"] = ["--photos", f"{shots}/1", *logo]
     wanted["panel-12"] = ["--no-queue", "--agents", "12"]
     wanted["screen-12"] = ["--no-queue", "--clear", "--agents", "12", "--photos", f"{shots}/1", *logo]
-    wanted["workshop"] = ["--no-queue", "--clear", "--workshop", *logo]
-    wanted["workshop-waits"] = ["--no-queue", "--workshop", *logo]
+    wanted["flying"] = ["--no-queue", "--clear", "--flying", "--at", "40", *logo]
+    wanted["flying-waits"] = ["--no-queue", "--flying", "--at", "47", *logo]
     wanted["inbox"] = ["--inbox"]
     # Six seconds of the flying workbenches, 8 pictures a second.
     for n in range(48):
@@ -60,11 +60,11 @@ with tempfile.TemporaryDirectory() as shots:
     grid.save(f"{docs}/photos.jpg", quality=86, optimize=True, progressive=True)
     frames = [picture(f"{shots}/flying-{n:02d}.png", 800) for n in range(48)]
     frames[0].save(f"{docs}/flying.webp", save_all=True, append_images=frames[1:], duration=125, loop=0, quality=72, method=6)
-    two = [picture(f"{shots}/{name}.png", 1000) for name in ("workshop", "workshop-waits")]
+    two = [picture(f"{shots}/{name}.png", 1000) for name in ("flying", "flying-waits")]
     pair = Image.new("RGB", (2 * w + gap, two[0].height), (255, 255, 255))
     for n, image in enumerate(two):
         pair.paste(image, (n * (w + gap), 0))
-    pair.save(f"{docs}/workshop.jpg", quality=88, optimize=True, progressive=True)
+    pair.save(f"{docs}/flying.jpg", quality=88, optimize=True, progressive=True)
     for name in ("screen", "screen-jig"):
         picture(f"{shots}/{name}.png", 1920).save(f"{docs}/{name}.png", optimize=True)
     picture(f"{shots}/screen-12.png", 1920).save(f"{docs}/screen-12.jpg", quality=88, optimize=True, progressive=True)

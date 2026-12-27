@@ -1,28 +1,28 @@
 import Foundation
 
-/// The cast of the workshop screensaver, worked out from a board: one bench for each session.
+/// The cast of the flying workbenches, worked out from a board: one bench for each session.
 ///
 /// The order is the panel's: the sessions blocked on the owner, then the ones at work, then the done ones.
 public struct Workshop: Equatable {
     /// What the worker at a bench does.
     public enum Mood: Equatable {
-        /// The session waits on the owner: the worker waves.
+        /// The session waits on the owner: the robot waves.
         case blocked
-        /// A tool call in the last 30 seconds: the worker is fast.
+        /// A tool call in the last 30 seconds: the robot is fast.
         case busy
         /// It thinks, or one long step runs.
         case steady
-        /// Minutes with no tool call: the worker is slow.
+        /// Minutes with no tool call: the robot is slow.
         case quiet
-        /// More than 10 minutes: the worker sleeps.
+        /// More than 10 minutes: the robot sleeps.
         case stalled
-        /// The session is done: the worker went home and left the piece on the bench.
+        /// The session is done: the robot went home and left the finished piece on the bench.
         case done
     }
 
     /// The work at a bench. A session keeps its craft for as long as it keeps its name.
     public enum Craft: Int, CaseIterable, Equatable {
-        case hammer, saw, sand
+        case hammer, saw, plane
     }
 
     public struct Bench: Equatable, Identifiable {
@@ -35,12 +35,12 @@ public struct Workshop: Equatable {
         public var seed: Int
     }
 
-    /// The most benches the room holds: two rows of six.
+    /// The most sessions with a bench.
     public static let most = 12
     public static let empty = Workshop(benches: [], hidden: 0)
 
     public var benches: [Bench]
-    /// The sessions with no bench, because the room is full.
+    /// The sessions with no bench, because the sky is full.
     public var hidden: Int
 
     public init(benches: [Bench], hidden: Int) {
@@ -68,17 +68,10 @@ public struct Workshop: Equatable {
             return bench("worker:" + worker.name, worker.name, mood, project: worker.project)
         }
         let done = board.finished.map { bench($0.id, $0.agent, .done) }
-        // A full room: the done ones give way first, then the ones at work. Never a blocked one before those.
+        // A full sky: the done ones give way first, then the ones at work. Never a blocked one before those.
         let all = blocked + working + done
         benches = Array(all.prefix(max(0, most)))
         hidden = all.count - benches.count
-    }
-
-    /// How many benches stand in the front row and in the back row. The first benches take the front.
-    /// More than three make two rows, so each bench stays big enough to read from across the room.
-    public static func rows(_ count: Int) -> (front: Int, back: Int) {
-        if count <= 3 { return (max(0, count), 0) }
-        return (count - count / 2, count / 2)
     }
 
     /// A small number from a name, the same on every run (Swift's own hash changes with each start).
