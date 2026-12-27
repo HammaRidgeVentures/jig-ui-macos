@@ -313,9 +313,20 @@ Pick one in the menu, under **Screensaver**. Each one shows behind the clock and
 - **Flying workbenches.** A flock of woodworking benches flies across a night sky, each on two small
   jets. A robot works at a bench for each session:
   - It planes, saws or swings a mallet while the session works. It is faster when the session calls tools.
+  - A birdhouse grows at the right end of its bench as the session works: a floor, then walls, then the hole.
+    It gets no roof before the session is done.
   - It sleeps when the session stalls, and its bench hangs to one side.
-  - When the session waits on you, its bench stops in the middle of the screen. The robot waves, under a red question mark.
-  - A done session's bench carries a finished birdhouse, with a green mark.
+  - When the session waits on you, its bench brakes and flies to the middle of the screen, and the sky turns gray.
+    Then the robot waves, under a red question mark. You answer, the color comes back, and the bench flies on.
+  - When the session finishes, the roof drops on the birdhouse. The robot lifts it over its head, sets it down
+    on the bench, and jets away. From then on, the bench carries the finished birdhouse, with a green mark.
+
+  So you can tell what happened to a session from across the room, without reading a word:
+
+  ![A robot's session needs you: its bench flies to the middle and the sky turns gray. You answer, and it flies on. Another robot finishes, and lifts its birdhouse over its head](docs/flying-workbenches.webp)
+
+  A bench moves only for a change that happens while the screen is up. A session that was done before the
+  screen came up shows as done at once.
 
   The sky always has at least 10 benches in it: the ones with nobody at them fill it up. The benches
   pass behind the clock and the panel. Up to 12 sessions get a robot.
@@ -327,7 +338,7 @@ Pick one in the menu, under **Screensaver**. Each one shows behind the clock and
 - **Plain color.** Four dark colors.
 
 When a session needs you, every screensaver turns gray, so the red stands out.
-With **Reduce motion** on in macOS, the benches stand still.
+With **Reduce motion** on in macOS, the benches stand still, and each state shows at once.
 
 The built-in pictures are in [`mock/photos`](mock/photos). You can use them.
 
@@ -341,9 +352,10 @@ To add a screensaver, add a case to `BackgroundKind`, write a type that conforms
 
 | Command | What it does |
 | --- | --- |
-| `make check` | Runs the checks for the status file and the panel's numbers. |
+| `make check` | Runs the checks for the status file, the panel's numbers and the benches' moves. |
 | `make snapshot` | Draws the pictures in `docs/` from the sample data, with no display needed. It needs Python's Pillow. |
 | `make film` | Makes the video in `docs/` from made-up sessions. It needs `ffmpeg`, `img2webp` and Python's Pillow. |
+| `make flying-film` | Makes the video of the flying workbenches in `docs/`, the same way. |
 | `make app` | Builds `build/Jig Screen.app`. |
 
 The code is SwiftUI in an `NSHostingView`. It has no web view and no outside packages.

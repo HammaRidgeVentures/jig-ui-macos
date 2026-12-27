@@ -20,6 +20,9 @@ public struct Board: Equatable {
 
         /// Why it waits: "needs your permission". Nil: the title says it.
         public var reason: String?
+        /// How many tools the session has called, and when its work started. Nil: not known.
+        public var calls: Int? = nil
+        public var started: Date? = nil
 
         /// The small line under the title: its project, its issue and why it waits, "shop · #42".
         public var origin: String { [agent.map(Board.project(of:)), issue, reason].compactMap { $0 }.joined(separator: " · ") }
@@ -54,6 +57,8 @@ public struct Board: Equatable {
         public var agent: String? = nil
         /// A fleet worker: which one, and where its logs are. Nil: a session someone started.
         public var fleet: FleetInfo? = nil
+        /// How many tools the agent has called so far. Nil: not known.
+        public var calls: Int? = nil
 
         /// Every field. Public, for the checks.
         public init(name: String, task: String, since: Date?, stalled: Bool, heartbeat: Date?, action: String? = nil,
@@ -251,15 +256,17 @@ public struct Board: Equatable {
             .filter { $0.state == .waitingUser }
             .sorted { ($0.waitingSince ?? .distantFuture) < ($1.waitingSince ?? .distantFuture) }
         let sessionWaits = waits.filter(Board.isSession)
-        blocked = sessionWaits.map {
-            Wait(id: $0.id, title: $0.title, kind: $0.kind, since: $0.waitingSince, agent: $0.agent,
-                 issue: Board.shortIssue($0.issue), reason: $0.reason)
+        let byID = Dictionary(status.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        blocked = sessionWaits.map { item in
+            let agent = status.agents.first { $0.name == item.agent }
+            return Wait(id: item.id, title: item.title, kind: item.kind, since: item.waitingSince, agent: item.agent,
+                        issue: Board.shortIssue(item.issue), reason: item.reason, calls: agent?.toolCalls,
+                        started: item.startedAt ?? agent?.currentItemId.flatMap { byID[$0]?.startedAt })
         }
         decisions = waits.count - sessionWaits.count
 
         // An agent that waits on the owner is not working: it shows above, not here.
         let waitingAgents = Set(waits.compactMap(\.agent))
-        let byID = Dictionary(status.items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let sessions = status.agents
             .filter { !waitingAgents.contains($0.name) && $0.fleet == nil }
             .map { agent in
@@ -267,9 +274,11 @@ public struct Board: Equatable {
                 let background = agent.background ?? false
                 let heartbeat = background ? nil : agent.lastHeartbeat
                 let stalled = heartbeat.map { now.timeIntervalSince($0) > Board.stallAfter } ?? false
-                return Worker(name: agent.name, task: item?.title ?? "—", since: item?.startedAt, stalled: stalled,
-                              heartbeat: heartbeat, action: Activity.words(for: agent.activity),
-                              issue: Board.shortIssue(agent.currentItemId), background: background, agent: agent.name)
+                var worker = Worker(name: agent.name, task: item?.title ?? "—", since: item?.startedAt, stalled: stalled,
+                                    heartbeat: heartbeat, action: Activity.words(for: agent.activity),
+                                    issue: Board.shortIssue(agent.currentItemId), background: background, agent: agent.name)
+                worker.calls = agent.toolCalls
+                return worker
             }
         workers = (sessions + Board.fleetWorkers(status, byID: byID, now: now))
             .sorted { a, b in
@@ -364,13 +373,15 @@ public struct Board: Equatable {
                 let stuck = !background && (worker.stuck ?? false)
                 let stalled = stuck || (!background && (heartbeat.map { now.timeIntervalSince($0) > Board.stallAfter } ?? false))
                 let move = worker.lastMove ?? (worker.lastMoveAt == nil ? agent?.activity : nil)
-                rows.append(Worker(name: name, task: issueID.flatMap { byID[$0]?.title } ?? (fleet.repo ?? "An issue"),
-                                   since: worker.since, stalled: stalled, heartbeat: heartbeat,
-                                   action: Activity.words(for: move) ?? "starting", issue: short,
-                                   background: background, agent: agent?.name ?? name,
-                                   fleet: FleetInfo(run: fleet.run, slot: worker.slot, host: fleet.host, stuck: stuck,
-                                                    log: worker.log, claudeLog: worker.claudeLog),
-                                   project: fleet.repo ?? "fleet"))
+                var row = Worker(name: name, task: issueID.flatMap { byID[$0]?.title } ?? (fleet.repo ?? "An issue"),
+                                 since: worker.since, stalled: stalled, heartbeat: heartbeat,
+                                 action: Activity.words(for: move) ?? "starting", issue: short,
+                                 background: background, agent: agent?.name ?? name,
+                                 fleet: FleetInfo(run: fleet.run, slot: worker.slot, host: fleet.host, stuck: stuck,
+                                                  log: worker.log, claudeLog: worker.claudeLog),
+                                 project: fleet.repo ?? "fleet")
+                row.calls = agent?.toolCalls
+                rows.append(row)
             }
         }
         return rows

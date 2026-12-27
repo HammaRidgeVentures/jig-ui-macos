@@ -22,7 +22,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         if let flag = arguments.firstIndex(of: "--film"), arguments.count > flag + 1 {
-            Film.run(to: arguments[flag + 1], store: store)
+            // With `--flying`: the frames of the flying workbenches' film.
+            if arguments.contains("--flying") {
+                FlyingFilm.run(to: arguments[flag + 1], store: store)
+            } else {
+                Film.run(to: arguments[flag + 1], store: store)
+            }
             return
         }
         if let flag = arguments.firstIndex(of: "--icon-frames"), arguments.count > flag + 1 {

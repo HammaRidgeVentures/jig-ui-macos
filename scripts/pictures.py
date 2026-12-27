@@ -42,8 +42,8 @@ with tempfile.TemporaryDirectory() as shots:
     wanted["screen-jig"] = ["--photos", f"{shots}/1", *logo]
     wanted["panel-12"] = ["--no-queue", "--agents", "12"]
     wanted["screen-12"] = ["--no-queue", "--clear", "--agents", "12", "--photos", f"{shots}/1", *logo]
-    wanted["flying"] = ["--no-queue", "--clear", "--flying", "--at", "40", *logo]
-    wanted["flying-waits"] = ["--no-queue", "--flying", "--at", "47", *logo]
+    wanted["flying"] = ["--no-queue", "--clear", "--flying", "--at", "64", *logo]
+    wanted["flying-waits"] = ["--no-queue", "--flying", "--at", "119", *logo]
     wanted["inbox"] = ["--inbox"]
     # Six seconds of the flying workbenches, 8 pictures a second.
     for n in range(48):

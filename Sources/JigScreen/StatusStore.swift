@@ -102,7 +102,8 @@ final class StatusStore: ObservableObject {
         for index in copy.agents.indices {
             guard let beat = copy.agents[index].lastHeartbeat, now.timeIntervalSince(beat) < Board.stallAfter else { continue }
             let pace = samplePace(index)
-            copy.agents[index].toolCalls = Int(time / pace)
+            // A sample session starts over now and then, so the birdhouses on the flying workbenches are at every stage.
+            copy.agents[index].toolCalls = Int(time / pace) % (24 + 17 * index)
             copy.agents[index].lastHeartbeat = now.addingTimeInterval(-time.truncatingRemainder(dividingBy: pace))
             copy.agents[index].activity = tools[(Int(time / max(20, pace)) + index * 2) % tools.count]
         }

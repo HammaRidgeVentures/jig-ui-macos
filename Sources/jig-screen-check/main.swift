@@ -489,5 +489,144 @@ let small = Workshop(board, now: now, most: 6)
 check("workshop: a full sky keeps the blocked and the working, and counts the rest", [2, 2, 0], [small.hidden, small.benches.filter { $0.mood == .blocked }.count, small.benches.filter { $0.mood == .done }.count])
 check("workshop: an empty board has no benches", true, Workshop(Board(StatusFile(updatedAt: now, items: [], agents: []), now: now), now: now) == .empty)
 
+// A session's birdhouse grows with its tool calls, fast at first and then slower.
+func built(_ calls: Int?, minutes: Double? = nil) -> Double {
+    Workshop.built(calls: calls, since: minutes.map { now.addingTimeInterval(-$0 * 60) }, now: now)
+}
+check("workshop: a session with no tool call has a floor and no wall", 0, built(0))
+check("workshop: the walls are full near 60 tool calls", [false, true, true], [built(40) >= 0.95, built(60) >= 0.95, built(60) < 0.96])
+check("workshop: a birdhouse is never done before its session is", true, built(100_000) <= 1 && shop.benches.filter { $0.mood != .done }.allSatisfy { $0.built < 1 || $0.built == built(100_000) })
+check("workshop: with no count of tool calls, the time since the start stands in", built(40), built(nil, minutes: 10))
+check("workshop: a done session's birdhouse is built", [1], shop.benches.filter { $0.mood == .done }.map(\.built))
+check("workshop: a blocked session keeps what it built", built(41), shop.benches[0].built)
+
+// The flying workbenches remember what changed, so a bench moves from one state to the next.
+// A cast of made-up sessions, in a board's order: blocked, working, done.
+func cast(_ sessions: (String, Workshop.Mood)...) -> Workshop {
+    let groups = [sessions.filter { $0.1 == .blocked }, sessions.filter { $0.1 != .blocked && $0.1 != .done }, sessions.filter { $0.1 == .done }]
+    return Workshop(benches: groups.flatMap { $0 }.map { name, mood in
+        Workshop.Bench(id: (mood == .blocked ? "session:" : "worker:") + name, name: name, label: name, mood: mood, craft: .saw,
+                       seed: Workshop.seed(name), built: 0.3)
+    }, hidden: 0)
+}
+func near(_ value: Double) -> Double { (value * 1000).rounded() / 1000 }
+
+// The screen opens: every state shows at once.
+var opening = WorkshopChanges()
+opening.note(cast(("shop", .blocked), ("site", .busy), ("docs", .done)), muted: true, at: 100)
+check("changes: no move at the start: a blocked bench hovers already, with its bubble out", [1, 1, 1],
+      [opening["shop"]!.hover.value(at: 100), opening["shop"]!.ask.value(at: 100), opening.gray.value(at: 100)])
+check("changes: no move at the start: nothing celebrates work that was done before", true, opening["docs"]!.celebrating(at: 100.1) == nil)
+check("changes: no move at the start: no session has a time of change", [true, true, true], ["shop", "site", "docs"].map { opening[$0]!.at == nil })
+check("changes: a still picture is the same as a screen that just opened", opening, WorkshopChanges(cast(("shop", .blocked), ("site", .busy), ("docs", .done)), muted: true, at: 100))
+opening.note(cast(("shop", .blocked), ("site", .steady), ("docs", .done)), muted: true, at: 130)
+check("changes: a session that only slows down makes no move", [0, 0], [opening["site"]!.hover.value(at: 131), opening["site"]!.ask.value(at: 131)])
+check("changes: its mood before is kept", [.busy, .steady], [opening["site"]!.before!, opening["site"]!.mood])
+
+// A session blocks: its bench has another id, and it is the same bench.
+let asks = StatusFile(updatedAt: now, items: file.items + [.init(id: "session:b2", title: "?", kind: .question, state: .waitingUser, agent: "shop 2", waitingSince: now)],
+                      agents: file.agents, fleets: file.fleets)
+let waits = Workshop(Board(asks, now: now), now: now)
+let was = shop.benches.first { $0.name == "shop 2" }!, isNow = waits.benches.first { $0.name == "shop 2" }!
+check("changes: a session that blocks has another id", ["worker:shop 2", "session:b2"], [was.id, isNow.id])
+check("changes: a session that blocks keeps its identity", [true, true, true], [was.seed == isNow.seed, was.craft == isNow.craft, was.built == isNow.built])
+var memory = WorkshopChanges(shop, muted: true, at: 0)
+memory.note(waits, muted: true, at: 10)
+check("changes: it knows the mood before, and when it changed", [.busy, .blocked], [memory["shop 2"]!.before!, memory["shop 2"]!.mood])
+check("changes: when it changed", 10, memory["shop 2"]!.at)
+check("changes: the row makes room for it: the first one moves over", [near(0.25), near(1.0 / 6)], [opening.sessions.count == 3 ? near(memory["shop"]!.slot.from) : 0, near(memory["shop"]!.slot.to)])
+
+// Needs you: the bench flies to its hover place in 1.5 seconds, the sky is gray after 0.9, then the bubble pops in.
+var one = WorkshopChanges(cast(("cart", .busy), ("site", .busy)), muted: false, at: 0)
+one.note(cast(("cart", .blocked), ("site", .busy)), muted: true, at: 10)
+let flight = one["cart"]!
+check("changes: needs you: the bench leaves from where it is", [0, 0], [flight.hover.value(at: 10), flight.pull.value(at: 10)])
+check("changes: needs you: it is half way after half the time", 0.5, near(flight.hover.value(at: 10.75)))
+check("changes: needs you: it hovers after 1.5 seconds", [1, 1], [flight.hover.value(at: 11.5), flight.pull.value(at: 11.5)])
+check("changes: needs you: the sky is gray after 0.9 seconds", [0, 0.5, 1], [one.gray.value(at: 10), near(one.gray.value(at: 10.45)), one.gray.value(at: 10.9)])
+check("changes: needs you: then the bubble pops in", [0, 1], [flight.ask.value(at: 10.9), flight.ask.value(at: 11.15)])
+check("changes: needs you: its clock stops, so its path waits for it", flight.flown(at: 10.6), flight.flown(at: 30))
+check("changes: needs you: the bench brakes, it does not stop dead", [10.244, 10.3], [near(flight.flown(at: 10.3)), near(flight.flown(at: 10.6))])
+check("changes: a bench that was not blocked has no part in it", [0, 0], [one["site"]!.hover.value(at: 11), one["site"]!.ask.value(at: 11)])
+
+// Answered after it settled: the bubble goes, the color comes back, and the bench flies on from its hover place.
+var answered = one
+answered.note(cast(("cart", .busy), ("site", .busy)), muted: false, at: 20)
+check("changes: answered: the bubble goes and the color comes back", [0, 0], [answered["cart"]!.ask.value(at: 20.2), answered.gray.value(at: 20.9)])
+check("changes: answered: the bench flies on from its hover place, never from its old path",
+      .row(before: .own, left: 10, slot: 0.5, amount: 1, clock: flight.flown(at: 20)), answered["cart"]!.anchor)
+check("changes: answered: nothing jumps at that moment", [1, near(flight.flown(at: 20))], [answered["cart"]!.hover.value(at: 20), near(answered["cart"]!.flown(at: 20))])
+check("changes: answered: it is back at its height after 1.5 seconds", 0, answered["cart"]!.hover.value(at: 21.5))
+
+// Answered during the flight in: the bench turns from where it is.
+var early = one
+early.note(cast(("cart", .busy), ("site", .busy)), muted: false, at: 10.6)
+let turned = early["cart"]!
+check("changes: answered during the flight in: the bench is where it was", [near(flight.hover.value(at: 10.6)), near(flight.flown(at: 10.6))],
+      [near(turned.hover.value(at: 10.6)), near(turned.flown(at: 10.6))])
+check("changes: answered during the flight in: its path runs on from that place", .row(before: .own, left: 10, slot: 0.5, amount: flight.pull.value(at: 10.6), clock: flight.flown(at: 10.6)), turned.anchor)
+check("changes: answered during the flight in: it was not half way yet", true, flight.pull.value(at: 10.6) > 0.3 && flight.pull.value(at: 10.6) < 0.5)
+check("changes: answered during the flight in: it goes back, and the bubble never shows", [1, 0, 0],
+      [turned.hover.value(at: 10.9) < turned.hover.value(at: 10.6) ? 1 : 0, turned.hover.value(at: 11.2), turned.ask.value(at: 11.2)])
+check("changes: answered during the flight in: the sky gets its color back from the gray it had", [near(one.gray.value(at: 10.6)), 0],
+      [near(early.gray.value(at: 10.6)), early.gray.value(at: 11.5)])
+check("changes: answered during the flight in: its mood before is the blocked one", [.blocked, .busy], [turned.before!, turned.mood])
+
+// Blocked again during the flight out: the bench turns back from where it is.
+var again = answered
+again.note(cast(("cart", .blocked), ("site", .busy)), muted: true, at: 20.5)
+let back = again["cart"]!
+check("changes: blocked again during the flight out: the bench is where it was", [near(answered["cart"]!.hover.value(at: 20.5)), near(answered["cart"]!.flown(at: 20.5))],
+      [near(back.hover.value(at: 20.5)), near(back.flown(at: 20.5))])
+check("changes: blocked again during the flight out: it was on its way", true, back.hover.value(at: 20.5) > 0.5 && back.hover.value(at: 20.5) < 1)
+check("changes: blocked again during the flight out: it flies back to its hover place", [1, 1], [back.hover.value(at: 22), back.pull.value(at: 22)])
+check("changes: blocked again during the flight out: the bubble comes back after the gray", [0, 1], [back.ask.value(at: 21.4), back.ask.value(at: 21.65)])
+check("changes: blocked again during the flight out: it keeps the path it flew on", answered["cart"]!.anchor, back.anchor)
+
+// Finished: the robot celebrates for 4.5 seconds, once. The bench slows down for it.
+var done = WorkshopChanges(cast(("cart", .busy), ("site", .busy)), muted: false, at: 0)
+done.note(cast(("cart", .busy), ("site", .done)), muted: false, at: 10)
+let party = done["site"]!
+check("changes: finished: the robot celebrates for 4.5 seconds", [0, 2.5, nil, nil], [party.celebrating(at: 10), party.celebrating(at: 12.5), party.celebrating(at: 14.5), party.celebrating(at: 9.9)])
+check("changes: finished: the birdhouse is built", 1, party.built)
+check("changes: finished: the bench slows down, and never flies back", [true, true],
+      [party.flown(at: 14.5) - party.flown(at: 10) < 3, stride(from: 10.0, to: 16, by: 0.05).allSatisfy { party.flown(at: $0 + 0.05) > party.flown(at: $0) }])
+check("changes: finished: then it flies at its speed again", 1, near(party.flown(at: 17) - party.flown(at: 16)))
+check("changes: finished: it does not leave its path", [true, true], [party.hover.value(at: 11) == 0, party.anchor == .own])
+done.note(cast(("cart", .busy), ("site", .done)), muted: false, at: 12)
+check("changes: finished: the same cast again changes nothing", party, done["site"]!)
+
+// Finished while blocked: the bubble goes, the bench flies on, and the robot celebrates on the way.
+var both = one
+both.note(cast(("cart", .done), ("site", .busy)), muted: false, at: 20)
+let last = both["cart"]!
+check("changes: finished while blocked: its mood before is the blocked one", [.blocked, .done], [last.before!, last.mood])
+check("changes: finished while blocked: the robot celebrates", 0.5, last.celebrating(at: 20.5))
+check("changes: finished while blocked: the bench leaves the row from where it is", [1, 0], [last.hover.value(at: 20), last.hover.value(at: 21.5)])
+check("changes: finished while blocked: the bubble goes and the color comes back", [0, 0], [last.ask.value(at: 20.2), both.gray.value(at: 20.9)])
+check("changes: finished while blocked: its clock never runs back", true, stride(from: 20.0, to: 26, by: 0.05).allSatisfy { last.flown(at: $0 + 0.05) >= last.flown(at: $0) })
+
+// Two block together: each takes the place in the row that is on its way, so they do not cross.
+var two = WorkshopChanges(cast(("cart", .busy), ("site", .busy), ("docs", .busy)), muted: false, at: 0)
+let wherever = ["cart": 900.0, "site": 200.0, "docs": 500.0]
+two.note(cast(("cart", .blocked), ("site", .blocked), ("docs", .busy)), muted: true, at: 10, places: { wherever[$0] })
+check("changes: two that block together settle side by side, the left one on the left", ["site", "cart"], two.order)
+check("changes: each has its own place in the row", [0.75, 0.25], [two["cart"]!.slot.to, two["site"]!.slot.to])
+two.note(cast(("cart", .blocked), ("site", .blocked), ("docs", .blocked)), muted: true, at: 20, places: { wherever[$0] })
+check("changes: a third one goes between them, and they make room", ["site", "docs", "cart"], two.order)
+check("changes: they make room in 0.9 seconds", [0.75, near(5.0 / 6)], [two["cart"]!.slot.value(at: 20), near(two["cart"]!.slot.value(at: 20.9))])
+check("changes: the row knows how many share it", [2, 3], [two.row.value(at: 20), two.row.value(at: 20.9)])
+two.note(cast(("cart", .blocked), ("site", .busy), ("docs", .blocked)), muted: true, at: 30)
+check("changes: a session that is answered leaves the row", ["docs", "cart"], two.order)
+
+// A session the screen never saw, and it waits already: its bench flies in.
+var fresh = WorkshopChanges(cast(("cart", .busy)), muted: false, at: 0)
+fresh.note(cast(("cart", .busy), ("site", .blocked)), muted: true, at: 10)
+check("changes: a new session that waits flies in from its path", [0, 1, 0, 1], [fresh["site"]!.hover.value(at: 10), fresh["site"]!.hover.value(at: 11.5), fresh["site"]!.ask.value(at: 10.5), fresh["site"]!.ask.value(at: 11.2)])
+fresh.note(cast(("cart", .busy), ("site", .blocked), ("docs", .done)), muted: true, at: 20)
+check("changes: a new session that is done already does not celebrate", true, fresh["docs"]!.celebrating(at: 20.5) == nil)
+fresh.note(cast(("cart", .busy)), muted: false, at: 30)
+check("changes: a session that is gone is forgotten", ["cart"], fresh.sessions.keys.sorted())
+
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

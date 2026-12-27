@@ -13,6 +13,8 @@ struct SaverRootView: View {
     @EnvironmentObject private var store: StatusStore
     @EnvironmentObject private var session: SaverSession
     @EnvironmentObject private var settings: Settings
+    /// A film stops the clock at this moment, so each of its frames can be drawn again.
+    static var frozenNow: Date?
 
     var body: some View {
         GeometryReader { geo in
@@ -24,7 +26,7 @@ struct SaverRootView: View {
             ZStack {
                 if showsBackground { background.view(screenIndex: screenIndex, muted: someoneWaits) }
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                    let now = timeline.date
+                    let now = SaverRootView.frozenNow ?? timeline.date
                     let drift = Drift.offset(at: now)
                     let board = store.status.map { Board($0, now: now) }
                     let tip = board?.showsTip(hasJig: hasJig, isOn: settings.showsJigTip) ?? false

@@ -3,8 +3,10 @@ import SwiftUI
 
 /// The flying workbenches: a flock of woodworking benches crosses a night sky, each on two small jets.
 /// A robot works at a bench for each session. It planes, saws or uses a mallet while the session
-/// works, sleeps when the session stalls, and waves when the session waits on the owner.
-/// A done session's bench carries a finished birdhouse. The other benches fly with nobody at them.
+/// works, and a birdhouse grows at the end of its bench. It sleeps when the session stalls.
+/// When the session waits on the owner, its bench flies to the middle and the robot waves.
+/// When the session is done, the robot puts the roof on the birdhouse, lifts it, and goes home.
+/// The other benches fly with nobody at them.
 struct FlyingBackground: SaverBackground {
     var kind: BackgroundKind { .flying }
     var needsBacking: Bool { true }
@@ -13,22 +15,48 @@ struct FlyingBackground: SaverBackground {
     func view(screenIndex: Int, muted: Bool) -> AnyView { AnyView(FlyingView(muted: muted)) }
 }
 
+/// What the flying workbenches keep between two frames: which bench changed, and when.
+/// It starts empty each time the screen opens.
+final class FlyingMemory: ObservableObject {
+    private var changes = WorkshopChanges()
+    private var last: (shop: Workshop, muted: Bool)?
+    /// The size of the picture, from its last frame.
+    var size = CGSize.zero
+
+    func note(_ shop: Workshop, muted: Bool, at time: Double) -> WorkshopChanges {
+        if let last, last.shop == shop, last.muted == muted { return changes }
+        // Where the benches are now says which place in the row is on a bench's way.
+        changes.note(shop, muted: muted, at: time, places: last.map { FlyingScene(shop: $0.shop, changes: changes, time: time, size: size).places })
+        last = (shop, muted)
+        return changes
+    }
+}
+
 struct FlyingView: View {
     let muted: Bool
     @EnvironmentObject private var store: StatusStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StateObject private var memory = FlyingMemory()
     /// A picture drawn for the docs stops the moves at this second, so two runs draw the same picture.
     static var frozenAt: Double?
+    /// A film gives the changes itself, so each of its frames can be drawn again.
+    static var staged: WorkshopChanges?
 
     var body: some View {
         // The cast changes once a second at most. The moves are drawn 30 times a second.
         TimelineView(.periodic(from: .now, by: 1)) { slow in
-            let shop = store.status.map { Workshop(Board($0, now: slow.date), now: slow.date) } ?? .empty
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || FlyingView.frozenAt != nil)) { fast in
-                // The owner asked macOS to reduce motion: one still picture.
+            let now = SaverRootView.frozenNow ?? slow.date
+            let shop = store.status.map { Workshop(Board($0, now: now), now: now) } ?? .empty
+            // A still picture has no moves: each state shows at once. So has the screen of an owner who
+            // asked macOS to reduce motion.
+            let still = reduceMotion || FlyingView.frozenAt != nil
+            let changes = FlyingView.staged ?? (still || store.status == nil ? WorkshopChanges(shop, muted: muted, at: FlyingView.frozenAt ?? 12.5)
+                : memory.note(shop, muted: muted, at: Date().timeIntervalSinceReferenceDate))
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { fast in
                 let time = FlyingView.frozenAt ?? (reduceMotion ? 12.5 : fast.date.timeIntervalSinceReferenceDate)
                 Canvas { context, size in
-                    FlyingScene(shop: shop, muted: muted, time: time, size: size).draw(in: context)
+                    memory.size = size
+                    FlyingScene(shop: shop, changes: changes, time: time, size: size).draw(in: context)
                 }
             }
         }
@@ -38,64 +66,66 @@ struct FlyingView: View {
 /// One frame of the flying workbenches.
 ///
 /// A bench flies from left to right at its own height and speed, and its robot works on the way.
-/// A bench whose session waits on the owner stops in the middle and hovers there, in front of the others.
+/// A bench whose session waits on the owner flies to the middle and hovers there, in front of the others.
 /// The sky always has a flock in it: benches with nobody at them fill it up to `FlyingScene.flock`.
 /// The benches pass behind the clock and the panel (`FlyingBackground.backing`).
-/// Every place comes from `time` and the bench's own number, so a frame can be drawn again.
+/// Every place comes from the cast, its changes, `time` and the bench's own number, so a frame can be drawn again.
 struct FlyingScene {
     let shop: Workshop
-    /// Something waits on the owner: the sky turns gray, and red is the one color left.
-    let muted: Bool
+    /// What changed, and when: a bench that just changed is on its way from one state to the other.
+    let changes: WorkshopChanges
     let time: Double
     let size: CGSize
 
     /// The fewest benches in the sky. A session's bench has a robot. The rest have nobody at them.
     static let flock = 10
 
-    private var art: BenchArt { BenchArt(muted: muted, time: time) }
+    /// One bench, and where it is in this frame.
+    struct Flight {
+        var bench: Workshop.Bench?
+        var seed: Int
+        var at: CGPoint
+        /// The length of one of the bench's own units.
+        var u: CGFloat
+        var tilt: Double
+        var thrust: Double
+        /// How much of its smoke shows. A bench that hovers leaves none.
+        var smoke: Double
+        /// A low number is drawn first. A far bench is behind a near one, a bench whose robot celebrates
+        /// is in front of both, and a bench that hovers is in front of all.
+        var order: Double
+        var act = BenchArt.Act()
+    }
+
+    private var s: CGFloat { min(1.6, max(0.85, size.height / 980)) }
 
     /// A number from 0 to 1 that a bench keeps: its own share of `turn`.
     private func part(_ seed: Int, _ turn: Double) -> Double {
         (Double(seed) * turn).truncatingRemainder(dividingBy: 1)
     }
 
+    private func ease(_ x: Double) -> Double {
+        let p = min(1, max(0, x))
+        return p * p * (3 - 2 * p)
+    }
+
     func draw(in context: GraphicsContext) {
-        let art = art
-        let s = min(1.6, max(0.85, size.height / 980))
+        let art = BenchArt(gray: changes.gray.value(at: time), time: time)
+        let s = s
         sky(in: context, art: art, s: s)
 
-        let waiting = shop.benches.filter { $0.mood == .blocked }
-        let flying = shop.benches.filter { $0.mood != .blocked }
-        let count = shop.benches.count
-        let base = s * (count <= 4 ? 1.2 : count <= 8 ? 1.0 : 0.85)
-
-        // The far benches first, so a near one passes in front.
-        // Each bench has a height of its own, so two benches never fly as one for long. The order is by
-        // the benches' own numbers, so a bench changes height only when a session comes or goes.
-        let order = flying.sorted { (part($0.seed, 0.754877), $0.id) < (part($1.seed, 0.754877), $1.id) }
-        var flights = order.enumerated().map { index, bench -> (bench: Workshop.Bench?, seed: Int, depth: Double, lane: Double) in
-            (bench, bench.seed, 0.74 + 0.38 * part(bench.seed, 0.6180339), (Double(index) + 0.5) / Double(order.count))
-        }
-        // The rest of the flock: benches with nobody at them, most of them farther off than a session's bench.
-        for extra in 0..<max(0, FlyingScene.flock - count) {
-            let seed = 7001 + extra * 613
-            flights.append((nil, seed, 0.42 + 0.40 * part(seed, 0.6180339), (Double(extra) * 0.6180339 + 0.12).truncatingRemainder(dividingBy: 1)))
-        }
-        flights.sort { $0.depth < $1.depth }
-        for flight in flights {
-            fly(flight.bench, seed: flight.seed, depth: flight.depth, lane: flight.lane, base: base, s: s, in: context, art: art)
-        }
-
-        // The ones that wait on the owner hover side by side, clear of the panel.
-        let left = 44 * s
-        var right = size.width - 450 * s
-        if right - left < 420 * s { right = size.width - 44 * s }
-        let slot = (right - left) / CGFloat(max(1, waiting.count))
-        let u = min(1.35 * s, slot / 240)
-        for (index, bench) in waiting.enumerated() {
-            let bob = 7 * s * sin(time * 1.1 + Double(index) * 1.9)
-            let at = CGPoint(x: left + slot * (CGFloat(index) + 0.5), y: size.height * 0.60 + bob)
-            place(bench, seed: bench.seed, at: at, u: u, tilt: 0, thrust: 0.55, in: context, art: art)
+        for flight in flights() {
+            // Its smoke stays behind it, to the left.
+            if flight.smoke > 0 {
+                for n in 0..<5 {
+                    let q = (time * 0.8 + Double(n) / 5 + Double(flight.seed)).truncatingRemainder(dividingBy: 1)
+                    let r = (5 + 9 * q) * Double(flight.u)
+                    let puff = CGPoint(x: Double(flight.at.x) - (78 + 95 * q) * Double(flight.u), y: Double(flight.at.y) + (64 + 16 * q) * Double(flight.u))
+                    context.fill(Path(ellipseIn: CGRect(x: puff.x - r, y: puff.y - r, width: 2 * r, height: 2 * r)),
+                                 with: .color(art.ink(0.75, 0.78, 0.88, 0.16 * (1 - q) * flight.thrust * flight.smoke)))
+                }
+            }
+            place(flight, in: context, art: art)
         }
 
         if shop.hidden > 0 {
@@ -104,49 +134,154 @@ struct FlyingScene {
         }
     }
 
-    /// One bench on its way across. Its speed and its place in the line come from its own number,
-    /// so it keeps them for as long as its session keeps its name. `lane`: its height, from 0 (top) to 1.
-    private func fly(_ bench: Workshop.Bench?, seed: Int, depth: Double, lane: Double, base: CGFloat, s: CGFloat,
-                     in context: GraphicsContext, art: BenchArt) {
-        let u = base * CGFloat(depth)
-        let pad = 190 * u
-        let span = size.width + 2 * pad
-        // A near bench is faster, as it would look from a window.
-        let speed = (44 + 36 * part(seed, 0.37)) * Double(s) * depth
-        let x = CGFloat((time * speed + part(seed, 0.4142) * Double(span)).truncatingRemainder(dividingBy: Double(span))) - pad
-        let mood = bench?.mood
-        let asleep = mood == .stalled
-        let lane = size.height * CGFloat(0.22 + 0.58 * lane)
-        let bob = CGFloat(Double(16 * s) * depth * sin(time * (asleep ? 0.5 : 0.9) + Double(seed)))
-        // A sleeping robot's bench hangs low on one side, and its jets cough.
-        let tilt = asleep ? 0.15 + 0.04 * sin(time * 0.6 + Double(seed)) : 0.05 * sin(time * 0.7 + Double(seed) * 1.3)
-        let cough = sin((time + Double(seed)) * 9) > 0.2 ? 0.30 : 0.04
-        let thrust = asleep ? cough : mood == .done || mood == nil ? 0.35 : mood == .busy ? 1 : mood == .steady ? 0.75 : 0.5
-
-        // Its smoke stays behind it, to the left.
-        for n in 0..<5 {
-            let q = (time * 0.8 + Double(n) / 5 + Double(seed)).truncatingRemainder(dividingBy: 1)
-            let r = (5 + 9 * q) * Double(u)
-            let puff = CGPoint(x: Double(x) - (78 + 95 * q) * Double(u), y: Double(lane + bob) + (64 + 16 * q) * Double(u))
-            context.fill(Path(ellipseIn: CGRect(x: puff.x - r, y: puff.y - r, width: 2 * r, height: 2 * r)),
-                         with: .color(art.ink(0.75, 0.78, 0.88, 0.16 * (1 - q) * thrust)))
+    /// Every bench of this frame, the ones to draw first in front.
+    func flights() -> [Flight] {
+        let s = s
+        let count = shop.benches.count
+        let base = s * (count <= 4 ? 1.2 : count <= 8 ? 1.0 : 0.85)
+        // Each bench has a height of its own, so two benches never fly as one for long. The order is by
+        // the benches' own numbers, so a bench changes height only when a session comes or goes.
+        // A bench that hovers keeps its height free for its way back.
+        let order = shop.benches.sorted { (part($0.seed, 0.754877), $0.name) < (part($1.seed, 0.754877), $1.name) }
+        var all = order.enumerated().map { index, bench in
+            flight(bench, seed: bench.seed, depth: 0.74 + 0.38 * part(bench.seed, 0.6180339), lane: (Double(index) + 0.5) / Double(order.count), base: base, s: s)
         }
-        place(bench, seed: seed, at: CGPoint(x: x, y: lane + bob), u: u, tilt: tilt, thrust: thrust, in: context, art: art)
+        // The rest of the flock: benches with nobody at them, most of them farther off than a session's bench.
+        for extra in 0..<max(0, FlyingScene.flock - count) {
+            let seed = 7001 + extra * 613
+            all.append(flight(nil, seed: seed, depth: 0.42 + 0.40 * part(seed, 0.6180339),
+                              lane: (Double(extra) * 0.6180339 + 0.12).truncatingRemainder(dividingBy: 1), base: base, s: s))
+        }
+        return all.sorted { $0.order < $1.order }
     }
 
-    /// Draws a bench with its middle at `at`, and its name under it.
-    private func place(_ bench: Workshop.Bench?, seed: Int, at: CGPoint, u: CGFloat, tilt: Double, thrust: Double,
-                       in context: GraphicsContext, art: BenchArt) {
+    /// Where a session's bench is in this frame, and how long one of its units is. Nil: it has no bench.
+    func spot(of name: String) -> (at: CGPoint, u: CGFloat)? {
+        flights().first { $0.bench?.name == name }.map { ($0.at, $0.u) }
+    }
+
+    /// Where each session's bench is in this frame, from left to right. `WorkshopChanges.note` takes it.
+    var places: (String) -> Double? {
+        let all = Dictionary(flights().compactMap { flight in flight.bench.map { ($0.name, Double(flight.at.x)) } }, uniquingKeysWith: { first, _ in first })
+        return { all[$0] }
+    }
+
+    /// The row of hovering benches: from where to where it runs, clear of the panel.
+    private func row(_ s: CGFloat) -> (left: Double, right: Double) {
+        let left = 44 * s
+        var right = size.width - 450 * s
+        if right - left < 420 * s { right = size.width - 44 * s }
+        return (Double(left), Double(right))
+    }
+
+    /// One bench on its way across. Its speed and its place in the line come from its own number,
+    /// so it keeps them for as long as its session keeps its name. `lane`: its height, from 0 (top) to 1.
+    /// A bench whose session waits on the owner leaves its path for the row of hovering benches.
+    private func flight(_ bench: Workshop.Bench?, seed: Int, depth: Double, lane: Double, base: CGFloat, s: CGFloat) -> Flight {
+        let move = bench.map { changes[$0.name] ?? WorkshopChanges.Session($0, at: time) }
+        let u = Double(base) * depth
+        let pad = 190 * u
+        let span = Double(size.width) + 2 * pad
+        // A near bench is faster, as it would look from a window.
+        let speed = (44 + 36 * part(seed, 0.37)) * Double(s) * depth
+        let row = row(s)
+        let mood = bench?.mood
+
+        /// How far along its path the bench is when its own clock shows `clock`.
+        func along(_ anchor: WorkshopChanges.Anchor, _ clock: Double) -> Double {
+            switch anchor {
+            case .own:
+                return clock * speed + part(seed, 0.4142) * span
+            case .row(let before, let left, let slot, let amount, let then):
+                // It flew on from the row: its path starts where it was then.
+                let was = braking(before, from: left, to: then)
+                return was + (row.left + (row.right - row.left) * slot - was) * amount + pad + (clock - then) * speed
+            }
+        }
+        /// Where a bench that left its path at the clock `left` is on the screen at `clock`. It never goes
+        /// round to the other side of the screen while it brakes.
+        func braking(_ anchor: WorkshopChanges.Anchor, from left: Double, to clock: Double) -> Double {
+            wrap(along(anchor, left), span) - pad + (clock - left) * speed
+        }
+        let flown = move?.flown(at: time) ?? time
+        var x = wrap(along(move?.anchor ?? .own, flown), span) - pad
+        if let move, mood == .blocked { x = braking(move.anchor, from: move.left, to: flown) }
+
+        let asleep = mood == .stalled
+        var y = Double(size.height) * (0.22 + 0.58 * lane) + Double(16 * s) * depth * sin(time * (asleep ? 0.5 : 0.9) + Double(seed))
+        // A sleeping robot's bench hangs low on one side, and its jets cough.
+        var tilt = asleep ? 0.15 + 0.04 * sin(time * 0.6 + Double(seed)) : 0.05 * sin(time * 0.7 + Double(seed) * 1.3)
+        let cough = sin((time + Double(seed)) * 9) > 0.2 ? 0.30 : 0.04
+        var thrust = asleep ? cough : mood == .done || mood == nil ? 0.35 : mood == .busy ? 1 : mood == .steady ? 0.75 : 0.5
+        var flight = Flight(bench: bench, seed: seed, at: .zero, u: CGFloat(u), tilt: 0, thrust: 0, smoke: 1, order: depth)
+        guard let bench, let move else {
+            flight.at = CGPoint(x: x, y: y)
+            flight.tilt = tilt
+            flight.thrust = thrust
+            return flight
+        }
+
+        var long = u
+        let hover = move.hover.value(at: time), pull = move.pull.value(at: time)
+        if hover > 0 || pull > 0 {
+            // The ones that wait on the owner hover side by side.
+            let wide = (row.right - row.left) / max(1, changes.row.value(at: time))
+            let place = row.left + (row.right - row.left) * move.slot.value(at: time)
+            x += (place - x) * pull
+            y += (Double(size.height) * 0.60 + Double(7 * s) * sin(time * 1.1 + Double(seed % 7) * 1.9) - y) * hover
+            long += (min(1.35 * Double(s), wide / 240) - long) * hover
+            tilt *= 1 - hover
+            thrust += (0.55 - thrust) * hover
+            flight.smoke = 1 - hover
+            flight.order = 3 + move.slot.to
+            if bench.mood == .blocked {
+                // It brakes: its front comes up, and its jets work hard.
+                let p = move.pull.progress(at: time)
+                tilt -= 0.36 * sin(p * .pi) * (1 - p)
+                thrust += (1 - thrust) * sin(p * .pi)
+            } else {
+                // It flies on: its front goes down a little.
+                let p = move.hover.progress(at: time)
+                tilt += 0.10 * sin(p * .pi)
+                thrust += (1 - thrust) * sin(p * .pi)
+            }
+        }
+        if let party = move.celebrating(at: time) {
+            // Its robot celebrates: the bench comes a little forward. A bench that hovers stays in front of it.
+            long *= 1 + 0.25 * ease(party / 0.6) * (1 - ease((party - 3.4) / 1.1))
+            flight.order = max(flight.order, 2 + depth)
+            flight.act.party = party
+        }
+        flight.at = CGPoint(x: x, y: y)
+        flight.u = CGFloat(long)
+        flight.tilt = tilt
+        flight.thrust = thrust
+        flight.act.ask = move.ask.value(at: time)
+        flight.act.work = move.work.value(at: time)
+        flight.act.built = move.built
+        flight.act.before = move.before
+        return flight
+    }
+
+    /// A length on a path that goes round: from 0 up to `span`.
+    private func wrap(_ value: Double, _ span: Double) -> Double {
+        let rest = value.truncatingRemainder(dividingBy: span)
+        return rest < 0 ? rest + span : rest
+    }
+
+    /// Draws a bench with its middle at its place, and its name under it.
+    private func place(_ flight: Flight, in context: GraphicsContext, art: BenchArt) {
+        let at = flight.at, u = flight.u
         context.drawLayer { c in
             var c = c
             c.translateBy(x: at.x, y: at.y)
-            c.rotate(by: .radians(tilt))
+            c.rotate(by: .radians(flight.tilt))
             // The bench's own units start at its feet. Its middle is 60 up.
             c.translateBy(x: 0, y: 60 * u)
             c.scaleBy(x: u, y: u)
-            art.parts(bench, seed: seed, in: c, thrust: thrust)
+            art.parts(flight.bench, seed: flight.seed, in: c, thrust: flight.thrust, act: flight.act)
         }
-        if let bench, !bench.label.isEmpty {
+        if let bench = flight.bench, !bench.label.isEmpty {
             let font = max(12, min(20, 15 * u))
             context.draw(Text(bench.label).font(.system(size: font, weight: .semibold))
                             .foregroundColor(bench.mood == .blocked ? art.red : Ink.secondary),
