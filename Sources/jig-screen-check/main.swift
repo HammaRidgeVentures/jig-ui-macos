@@ -596,6 +596,56 @@ check("changes: finished: it does not leave its path", [true, true], [party.hove
 done.note(cast(("cart", .busy), ("site", .done)), muted: false, at: 12)
 check("changes: finished: the same cast again changes nothing", party, done["site"]!)
 
+// Finished out of view: the celebration waits until the bench is in clear view for all of it.
+// A made-up sky: the bench is in clear view from 12 to 14 (too short) and from 20 to 30.
+func inView(_ changes: WorkshopChanges, _ time: Double) -> Bool { (12...14).contains(time) || (20...30).contains(time) }
+var seen = WorkshopChanges(cast(("cart", .busy), ("site", .busy)), muted: false, at: 0)
+seen.note(cast(("cart", .busy), ("site", .done)), muted: false, at: 25)
+check("changes: finished in clear view: it is not sung yet", ["site"], seen.unsung(at: 25))
+seen.hold("site", at: 25) { inView($0, $1) }
+check("changes: finished in clear view: the celebration starts at once, as before", [0, 0.5], [seen["site"]!.celebrating(at: 25), seen["site"]!.celebrating(at: 25.5)])
+check("changes: finished in clear view: nothing waits", false, seen["site"]!.holds(at: 25))
+
+var unseen = WorkshopChanges(cast(("cart", .busy), ("site", .busy)), muted: false, at: 0)
+unseen.note(cast(("cart", .busy), ("site", .done)), muted: false, at: 10)
+unseen.hold("site", at: 10) { inView($0, $1) }
+let held = unseen["site"]!
+check("changes: finished out of view: the celebration waits for room for all of it, not the first glimpse", [nil, nil, 0], [held.celebrating(at: 10), held.celebrating(at: 13), held.celebrating(at: 20)])
+check("changes: finished out of view: the robot works on at its mood before", [.busy, .busy, .done], [held.mood(at: 10), held.mood(at: 19.9), held.mood(at: 20)])
+check("changes: finished out of view: its hand works till the celebration", [1, 1, 0], [held.work.value(at: 10.5), held.work.value(at: 19.9), held.work.value(at: 20.3)])
+check("changes: finished out of view: the bench flies at its speed till then", 1, near(held.flown(at: 19) - held.flown(at: 18)))
+check("changes: finished out of view: it keeps when the session finished", 10, held.at)
+check("changes: finished out of view: its clock never runs back", true, stride(from: 10.0, to: 26, by: 0.05).allSatisfy { held.flown(at: $0 + 0.05) > held.flown(at: $0) })
+unseen.note(cast(("cart", .busy), ("site", .done)), muted: false, at: 15)
+check("changes: finished out of view: a new cast keeps the wait", held, unseen["site"]!)
+check("changes: finished out of view: while it waits, it is not sung yet", ["site"], unseen.unsung(at: 15))
+check("changes: finished out of view: once it starts, it is sung", [String](), unseen.unsung(at: 20.1))
+var working = unseen
+working.note(cast(("cart", .busy), ("site", .busy)), muted: false, at: 15)
+check("changes: finished out of view: a session that works again before its turn never celebrates", [nil, nil], [working["site"]!.celebrating(at: 20), working["site"]!.celebrating(at: 22)])
+var asleep = WorkshopChanges(cast(("cart", .busy), ("site", .stalled)), muted: false, at: 0)
+asleep.note(cast(("cart", .busy), ("site", .done)), muted: false, at: 10)
+let resting = asleep["site"]!.work
+asleep.hold("site", at: 10) { inView($0, $1) }
+check("changes: finished out of view while asleep: the robot sleeps on", [.stalled, .done], [asleep["site"]!.mood(at: 15), asleep["site"]!.mood(at: 20)])
+check("changes: finished out of view while asleep: its hand stays at rest", [resting.value(at: 10), 0, 0], [asleep["site"]!.work.value(at: 10), asleep["site"]!.work.value(at: 20), asleep["site"]!.work.value(at: 20.1)])
+check("changes: finished out of view: the birdhouse stays as it was till the celebration", [0.3, 0.3, 1], [held.built(at: 10), held.built(at: 19.9), held.built(at: 20)])
+var waved = one
+waved.note(cast(("cart", .done), ("site", .busy)), muted: false, at: 20)
+waved.hold("cart", at: 20) { _, t in t >= 30 }
+check("changes: finished out of view while blocked: the bench flies on at a steady pace", .steady, waved["cart"]!.mood(at: 25))
+check("changes: finished out of view while blocked: its hand stays at rest", [0, 0], [waved["cart"]!.work.value(at: 20), waved["cart"]!.work.value(at: 30)])
+var never = WorkshopChanges(cast(("cart", .busy), ("site", .busy)), muted: false, at: 0)
+never.note(cast(("cart", .busy), ("site", .done)), muted: false, at: 10)
+never.hold("site", at: 10) { _, _ in false }
+check("changes: finished, and never in clear view: it celebrates at once, as before", 0, never["site"]!.celebrating(at: 10))
+
+// Done before the screen opened: no move, as before.
+var before = WorkshopChanges(cast(("cart", .busy), ("site", .done)), muted: false, at: 0)
+check("changes: done before the screen opened: nothing to sing", [String](), before.unsung(at: 0))
+before.hold("site", at: 0) { inView($0, $1) }
+check("changes: done before the screen opened: no celebration, ever", [nil, nil], [before["site"]!.celebrating(at: 0), before["site"]!.celebrating(at: 21)])
+
 // Finished while blocked: the bubble goes, the bench flies on, and the robot celebrates on the way.
 var both = one
 both.note(cast(("cart", .done), ("site", .busy)), muted: false, at: 20)

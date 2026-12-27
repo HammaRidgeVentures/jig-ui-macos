@@ -27,6 +27,7 @@ final class FlyingMemory: ObservableObject {
         if let last, last.shop == shop, last.muted == muted { return changes }
         // Where the benches are now says which place in the row is on a bench's way.
         changes.note(shop, muted: muted, at: time, places: last.map { FlyingScene(shop: $0.shop, changes: changes, time: time, size: size).places })
+        FlyingScene.hold(&changes, shop: shop, at: time, size: size)
         last = (shop, muted)
         return changes
     }
@@ -138,14 +139,11 @@ struct FlyingScene {
     func flights() -> [Flight] {
         let s = s
         let count = shop.benches.count
-        let base = s * (count <= 4 ? 1.2 : count <= 8 ? 1.0 : 0.85)
+        let base = base(s)
         // Each bench has a height of its own, so two benches never fly as one for long. The order is by
         // the benches' own numbers, so a bench changes height only when a session comes or goes.
         // A bench that hovers keeps its height free for its way back.
-        let order = shop.benches.sorted { (part($0.seed, 0.754877), $0.name) < (part($1.seed, 0.754877), $1.name) }
-        var all = order.enumerated().map { index, bench in
-            flight(bench, seed: bench.seed, depth: 0.74 + 0.38 * part(bench.seed, 0.6180339), lane: (Double(index) + 0.5) / Double(order.count), base: base, s: s)
-        }
+        var all = own(base: base, s: s)
         // The rest of the flock: benches with nobody at them, most of them farther off than a session's bench.
         for extra in 0..<max(0, FlyingScene.flock - count) {
             let seed = 7001 + extra * 613
@@ -155,9 +153,46 @@ struct FlyingScene {
         return all.sorted { $0.order < $1.order }
     }
 
+    /// The base length of a unit, for a flock of this many sessions.
+    private func base(_ s: CGFloat) -> CGFloat {
+        let count = shop.benches.count
+        return s * (count <= 4 ? 1.2 : count <= 8 ? 1.0 : 0.85)
+    }
+
+    /// The sessions' benches, or the one of the session `only`.
+    private func own(base: CGFloat, s: CGFloat, only: String? = nil) -> [Flight] {
+        let order = shop.benches.sorted { (part($0.seed, 0.754877), $0.name) < (part($1.seed, 0.754877), $1.name) }
+        return order.enumerated().compactMap { index, bench in
+            if let only, bench.name != only { return nil }
+            return flight(bench, seed: bench.seed, depth: 0.74 + 0.38 * part(bench.seed, 0.6180339), lane: (Double(index) + 0.5) / Double(order.count), base: base, s: s)
+        }
+    }
+
     /// Where a session's bench is in this frame, and how long one of its units is. Nil: it has no bench.
     func spot(of name: String) -> (at: CGPoint, u: CGFloat)? {
-        flights().first { $0.bench?.name == name }.map { ($0.at, $0.u) }
+        own(base: base(s), s: s, only: name).first.map { ($0.at, $0.u) }
+    }
+
+    /// The session's bench is in clear view in this frame: all of it on the screen, clear of the clock and the panel.
+    /// A screen with a full panel is the measure: the panel's column is covered from top to bottom.
+    func inClearView(_ name: String) -> Bool {
+        guard size.width > 0, let spot = spot(of: name) else { return false }
+        let s = s, u = spot.u
+        // The bench, its robot with the birdhouse over its head, and its name under it.
+        let bench = CGRect(x: spot.at.x - 150 * u, y: spot.at.y - 175 * u, width: 300 * u, height: 300 * u)
+        let clock = CGRect(x: 0, y: 0, width: 44 * s + 440 * s, height: 44 * s + 175 * s)
+        let panel = size.width - 44 * s - 360 * s
+        return CGRect(origin: .zero, size: size).contains(bench) && !bench.intersects(clock) && bench.maxX < panel
+    }
+
+    /// Holds each finish that is not celebrated yet until its bench is in clear view for all of the celebration.
+    static func hold(_ changes: inout WorkshopChanges, shop: Workshop, at time: Double, size: CGSize) {
+        guard size.width > 0 else { return }
+        for name in changes.unsung(at: time) {
+            changes.hold(name, at: time) { trial, moment in
+                FlyingScene(shop: shop, changes: trial, time: moment, size: size).inClearView(name)
+            }
+        }
     }
 
     /// Where each session's bench is in this frame, from left to right. `WorkshopChanges.note` takes it.
@@ -179,6 +214,9 @@ struct FlyingScene {
     /// A bench whose session waits on the owner leaves its path for the row of hovering benches.
     private func flight(_ bench: Workshop.Bench?, seed: Int, depth: Double, lane: Double, base: CGFloat, s: CGFloat) -> Flight {
         let move = bench.map { changes[$0.name] ?? WorkshopChanges.Session($0, at: time) }
+        // While its celebration waits for room, the robot works on as before.
+        var bench = bench
+        if let move { bench?.mood = move.mood(at: time) }
         let u = Double(base) * depth
         let pad = 190 * u
         let span = Double(size.width) + 2 * pad
@@ -258,7 +296,7 @@ struct FlyingScene {
         flight.thrust = thrust
         flight.act.ask = move.ask.value(at: time)
         flight.act.work = move.work.value(at: time)
-        flight.act.built = move.built
+        flight.act.built = move.built(at: time)
         flight.act.before = move.before
         return flight
     }

@@ -322,6 +322,7 @@ Pick one in the menu, under **Screensaver**. Each one shows behind the clock and
     Then the robot waves, under a red question mark. You answer, the color comes back, and the bench flies on.
   - When the session finishes, the roof drops on the birdhouse. The robot lifts it over its head, sets it down
     on the bench, and jets away. From then on, the bench carries the finished birdhouse, with a green mark.
+    If the bench is off the screen or behind the panel then, the robot works on until it is in clear view.
 
   So you can tell what happened to a session from across the room, without reading a word:
 

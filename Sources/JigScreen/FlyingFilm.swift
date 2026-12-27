@@ -92,6 +92,7 @@ enum FlyingFilm {
             } else if shop != cast {
                 changes.note(shop, muted: muted, at: frame.sky,
                              places: cast.map { FlyingScene(shop: $0, changes: changes, time: frame.sky, size: size).places })
+                FlyingScene.hold(&changes, shop: shop, at: frame.sky, size: size)
                 cast = shop
             }
             FlyingView.staged = frame.isLead ? WorkshopChanges(shop, muted: muted, at: frame.sky) : changes

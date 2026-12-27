@@ -16,6 +16,8 @@ public struct WorkshopChanges: Equatable {
     /// The seconds a robot celebrates a finished session. At `lifts` it lifts the birdhouse, at `setsDown`
     /// it puts the birdhouse on the bench, and at `leaves` it jets away.
     public static let celebration = 4.5, lifts = 0.45, setsDown = 2.5, leaves = 3.2
+    /// The most seconds a finish waits for its bench to come into clear view. After that it celebrates at once.
+    public static let longestWait = 90.0
 
     /// A number on its way from one value to another. It starts and stops softly.
     public struct Ramp: Equatable {
@@ -105,10 +107,13 @@ public struct WorkshopChanges: Equatable {
         public var ask: Ramp
         /// How much the robot works, from 0 (its hand rests) to 1.
         public var work: Ramp
-        /// When the session finished, if the screen saw it happen: the robot celebrates, once.
+        /// When the robot celebrates its session's finish, once, if the screen saw the finish happen. It can be later
+        /// than the finish (`at`): the celebration waits for its bench to come into clear view (`hold`).
         public var finished: Double?
         /// How far its birdhouse is built. It never gets smaller.
         public var built: Double
+        /// How far it was built when its session finished. It shows while the celebration waits.
+        var unfinished: Double
         public var anchor: Anchor
         /// What its clock showed when it last left its path for the row.
         public var left: Double
@@ -124,6 +129,7 @@ public struct WorkshopChanges: Equatable {
             ask = hover
             work = Ramp(still: Session.works(bench.mood) ? 1 : 0)
             built = bench.built
+            unfinished = bench.built
             anchor = .own
             left = time
             clock = Clock(value: time, at: time, from: blocked ? 0 : 1, to: blocked ? 0 : 1, over: 0)
@@ -141,7 +147,27 @@ public struct WorkshopChanges: Equatable {
             return seconds
         }
 
-        /// The seconds since its session finished, while its robot celebrates. Nil: no celebration.
+        /// The robot works on: its session finished, and the celebration waits for its bench to come into clear view.
+        public func holds(at time: Double) -> Bool { finished.map { time < $0 } ?? false }
+
+        /// The mood its bench shows at `time`. While the celebration waits, the robot goes on as before.
+        /// A bench that waited on the owner flies on at a steady pace: it leaves the row at the finish.
+        public func mood(at time: Double) -> Workshop.Mood {
+            guard holds(at: time), let before, before != .blocked, before != .done else { return holds(at: time) ? .steady : mood }
+            return before
+        }
+
+        /// How far its birdhouse is built at `time`. While the celebration waits, it is as the finish found it.
+        public func built(at time: Double) -> Double { holds(at: time) ? unfinished : built }
+
+        /// Starts the celebration at `start`, not when the session finished. The robot works on till then.
+        mutating func celebrate(from start: Double) {
+            // The hand comes to rest when the celebration starts. A hand that rested already stays at rest.
+            if let finished, work.at == finished, work.over > 0 { work.at = start }
+            finished = start
+        }
+
+        /// The seconds since its celebration started, while its robot celebrates. Nil: no celebration.
         public func celebrating(at time: Double) -> Double? {
             guard let finished, time >= finished, time - finished < WorkshopChanges.celebration else { return nil }
             return time - finished
@@ -150,6 +176,7 @@ public struct WorkshopChanges: Equatable {
         /// Takes the session's bench from a new cast.
         mutating func turn(to bench: Workshop.Bench, slot place: Double?, at time: Double) {
             let was = mood
+            let had = built
             built = max(built, bench.built)
             if let place, place != slot.to {
                 // The row makes room. A bench on its way to the row goes straight to its place.
@@ -187,6 +214,7 @@ public struct WorkshopChanges: Equatable {
             }
             if mood == .done {
                 finished = time
+                unfinished = had
                 built = 1
             }
         }
@@ -209,6 +237,31 @@ public struct WorkshopChanges: Equatable {
     }
 
     public subscript(name: String) -> Session? { sessions[name] }
+
+    /// The sessions whose finish is not celebrated yet at `time`: they just finished, or they wait for room.
+    public func unsung(at time: Double) -> [String] {
+        sessions.filter { $0.value.mood == .done && ($0.value.finished.map { $0 >= time } ?? false) }.keys.sorted()
+    }
+
+    /// Holds a finish's celebration until its bench is in clear view for all of it, so the owner sees it.
+    /// `clear` says if the session's bench is in clear view at a time, with the changes as they would be.
+    /// The celebration starts at the first tenth of a second from `time` on that gives its bench clear view until
+    /// its robot jets away. No such moment within `longestWait` seconds: it starts at `time`.
+    public mutating func hold(_ name: String, at time: Double, clear: (WorkshopChanges, Double) -> Bool) {
+        guard var session = sessions[name], session.mood == .done, let finished = session.finished, finished >= time else { return }
+        var trial = self
+        for step in 0...Int(WorkshopChanges.longestWait * 10) {
+            let start = time + Double(step) / 10
+            session.celebrate(from: start)
+            trial.sessions[name] = session
+            if stride(from: start, through: start + WorkshopChanges.leaves + 0.01, by: 0.1).allSatisfy({ clear(trial, $0) }) {
+                self = trial
+                return
+            }
+        }
+        session.celebrate(from: time)
+        sessions[name] = session
+    }
 
     /// Takes a new cast, at `time`. The first cast is what the screen opens on, and gives no move.
     /// `muted`: something waits on the owner, so the sky is gray.
