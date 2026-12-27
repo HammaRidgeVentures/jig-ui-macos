@@ -4,11 +4,11 @@ import JigScreenCore
 
 /// Draws the screen into a PNG with no display and no permission. For the README and for checks.
 ///
-///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json|claude] [--no-queue] [--photos <folder> | --new | --workshop [--at 12.5]] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--inbox]
+///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json|claude] [--no-queue] [--photos <folder> | --new | --workshop | --flying [--at 12.5]] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--inbox]
 ///
 /// `--clear` empties the waiting list, to show the screen with nothing waiting.
 /// `--new` keeps the background a new install starts with. Without it, the background is black.
-/// `--workshop` draws the workshop screensaver. `--at S` draws it S seconds into its moves, so two runs match.
+/// `--workshop` and `--flying` draw those screensavers. `--at S` draws one S seconds into its moves, so two runs match.
 /// `--source claude` draws this Mac's own Claude Code sessions.
 /// `--no-queue` draws the sample as a Mac with no Jig shows it.
 /// `--agents N` fills the sample until N agents are at work.
@@ -31,8 +31,8 @@ enum Snapshot {
         if let photos = value("--photos") {
             settings.photoFolder = photos
             settings.background = .slideshow
-        } else if arguments.contains("--workshop") {
-            settings.background = .workshop
+        } else if arguments.contains("--workshop") || arguments.contains("--flying") {
+            settings.background = arguments.contains("--flying") ? .flying : .workshop
             WorkshopView.frozenAt = value("--at").flatMap { Double($0) } ?? 12.5
         } else if !arguments.contains("--new") {
             settings.background = .solid
@@ -84,7 +84,7 @@ enum Snapshot {
             .environmentObject(CPUMeter(fixed: min(1, max(0, value("--cpu").flatMap { Double($0) } ?? 0.38))))
             .environmentObject(settings)
         // Give a photo time to load and fade in.
-        draw(NSHostingView(rootView: root), size: size, to: path, after: [.solid, .workshop].contains(settings.background) ? 1 : 4)
+        draw(NSHostingView(rootView: root), size: size, to: path, after: [.solid, .workshop, .flying].contains(settings.background) ? 1 : 4)
     }
 
     private static func draw<Content: View>(_ host: NSHostingView<Content>, size: CGSize, to path: String, after seconds: Double) {

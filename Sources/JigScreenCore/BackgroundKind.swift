@@ -1,5 +1,7 @@
 /// The screensaver: what is behind the clock and the panel. The raw value is kept in the settings.
 public enum BackgroundKind: String, CaseIterable {
+    /// The workshop's benches with no room: they fly across a night sky.
+    case flying
     /// A night workshop, drawn by code: each session has a bench.
     case workshop
     case solid
@@ -11,6 +13,7 @@ public enum BackgroundKind: String, CaseIterable {
     /// Its name in the menu.
     public var label: String {
         switch self {
+        case .flying: return "Flying workbenches"
         case .workshop: return "Workshop"
         case .solid: return "Plain color"
         case .builtIn: return "Built-in pictures"

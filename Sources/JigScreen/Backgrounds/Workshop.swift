@@ -4,15 +4,21 @@ import SwiftUI
 /// A night workshop, drawn by code. Each session has a bench, and a small robot works at it:
 /// it hammers, saws or sands while the session works, sleeps when the session stalls, and waves
 /// when the session waits on the owner. A done session leaves its piece on the bench.
+///
+/// `flying`: the same benches with no room. They fly across a night sky (`FlyingScene`).
 struct WorkshopBackground: SaverBackground {
-    var kind: BackgroundKind { .workshop }
-    // The window or a lamp can sit behind the clock on a small display.
+    var flying = false
+    var kind: BackgroundKind { flying ? .flying : .workshop }
+    // A window, a lamp or a bench can sit behind the clock.
     var needsBacking: Bool { true }
-    func view(screenIndex: Int, muted: Bool) -> AnyView { AnyView(WorkshopView(muted: muted)) }
+    // A bench that flies behind the panel would show through its words.
+    var backing: Double { flying ? 0.94 : 0.72 }
+    func view(screenIndex: Int, muted: Bool) -> AnyView { AnyView(WorkshopView(muted: muted, flying: flying)) }
 }
 
 struct WorkshopView: View {
     let muted: Bool
+    var flying = false
     @EnvironmentObject private var store: StatusStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// A picture drawn for the docs stops the moves at this second, so two runs draw the same picture.
@@ -26,7 +32,11 @@ struct WorkshopView: View {
                 // The owner asked macOS to reduce motion: one still picture.
                 let time = WorkshopView.frozenAt ?? (reduceMotion ? 12.5 : fast.date.timeIntervalSinceReferenceDate)
                 Canvas { context, size in
-                    WorkshopScene(shop: shop, muted: muted, time: time, size: size).draw(in: context)
+                    if flying {
+                        FlyingScene(shop: shop, muted: muted, time: time, size: size).draw(in: context)
+                    } else {
+                        WorkshopScene(shop: shop, muted: muted, time: time, size: size).draw(in: context)
+                    }
                 }
             }
         }
@@ -44,15 +54,15 @@ struct WorkshopScene {
     // MARK: Colors
 
     /// A color of the room. It turns gray while something waits on the owner.
-    private func ink(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> Color {
+    func ink(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> Color {
         guard muted else { return Color(red: r, green: g, blue: b, opacity: a) }
         let gray = 0.30 * r + 0.59 * g + 0.11 * b
         return Color(red: gray, green: gray, blue: gray, opacity: a)
     }
 
-    private var red: Color { Ink.blocked }
-    private var blue: Color { muted ? ink(0.42, 0.72, 1.0) : Ink.working }
-    private var green: Color { muted ? ink(0.36, 0.86, 0.52) : Ink.done }
+    var red: Color { Ink.blocked }
+    var blue: Color { muted ? ink(0.42, 0.72, 1.0) : Ink.working }
+    var green: Color { muted ? ink(0.36, 0.86, 0.52) : Ink.done }
 
     // MARK: The room
 
@@ -199,7 +209,7 @@ struct WorkshopScene {
             var c = c
             c.translateBy(x: foot.x, y: foot.y)
             c.scaleBy(x: u, y: u)
-            parts(bench, in: c)
+            parts(bench, in: c, thrust: nil)
         }
         if let bench, !bench.label.isEmpty {
             // The name is drawn at its real size, so a small bench still reads.
@@ -210,13 +220,32 @@ struct WorkshopScene {
         }
     }
 
-    private func parts(_ bench: Workshop.Bench?, in c: GraphicsContext) {
+    /// The bench, its lamp, its robot and its work, in the bench's own units.
+    /// `thrust`: the bench flies, on a small jet under each leg, this strong (0 to 1). Nil: it stands on a floor.
+    func parts(_ bench: Workshop.Bench?, in c: GraphicsContext, thrust: Double?) {
         let mood = bench?.mood
         let lit = mood != nil && mood != .stalled && mood != .done
         // The bench's own clock: no two benches move as one.
         let own = time + Double(bench?.seed ?? 0) * 0.37
 
         if let bench, bench.mood != .done { robot(bench, in: c, time: own) }
+
+        if let thrust {
+            for x in [CGFloat(-64), 64] {
+                // The bench flies to the right, so each flame leans back to the left.
+                let flick = 0.72 + 0.28 * sin(own * 31 + Double(x))
+                let long = CGFloat((8 + 26 * thrust) * flick)
+                for (wide, part, color) in [(CGFloat(7), CGFloat(1), ink(1, 0.52, 0.14, 0.9)), (4, 0.55, ink(1, 0.90, 0.55))] {
+                    var flame = Path()
+                    flame.move(to: CGPoint(x: x - wide, y: 4))
+                    flame.addLine(to: CGPoint(x: x + wide, y: 4))
+                    flame.addQuadCurve(to: CGPoint(x: x - 5 * part, y: 4 + long * part), control: CGPoint(x: x + wide * 0.6, y: 4 + long * part * 0.6))
+                    flame.closeSubpath()
+                    c.fill(flame, with: .color(color))
+                }
+                c.fill(Path(roundedRect: CGRect(x: x - 9, y: -2, width: 18, height: 7), cornerRadius: 2), with: .color(ink(0.30, 0.32, 0.37)))
+            }
+        }
 
         // The bench: a top, an apron, two legs and a rail.
         c.fill(Path(CGRect(x: -70, y: -46, width: 12, height: 46)), with: .color(ink(0.34, 0.22, 0.13)))

@@ -142,7 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // The screensavers first, then what each one can change.
         let background = NSMenu()
-        for kind in [BackgroundKind.workshop, .builtIn, .slideshow] {
+        for kind in [BackgroundKind.flying, .workshop, .builtIn, .slideshow] {
             let item = action(kind.label, #selector(pickScreensaver(_:)))
             item.representedObject = kind.rawValue
             item.state = settings.background == kind ? .on : .off

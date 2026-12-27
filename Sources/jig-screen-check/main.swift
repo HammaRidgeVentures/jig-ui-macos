@@ -476,7 +476,8 @@ check("background: a color that was picked stays", .solid, BackgroundKind.start(
 check("background: a photo folder that was picked stays", .slideshow, BackgroundKind.start(saved: "slideshow"))
 
 check("background: the workshop that was picked stays", .workshop, BackgroundKind.start(saved: "workshop"))
-check("background: every screensaver has a name in the menu", 4, Set(BackgroundKind.allCases.map(\.label)).count)
+check("background: the flying workbenches that were picked stay", .flying, BackgroundKind.start(saved: "flying"))
+check("background: every screensaver has a name in the menu", 5, Set(BackgroundKind.allCases.map(\.label)).count)
 
 // The workshop screensaver: one bench for each session, in the panel's order.
 let shop = Workshop(board, now: now)

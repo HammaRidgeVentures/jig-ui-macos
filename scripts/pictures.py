@@ -2,7 +2,8 @@
 
     python3 scripts/pictures.py <JigScreen> <docs>
 
-The four photos go into one picture, two by two, and the two workshop pictures into one, side by side. Every color is changed to sRGB, so a browser shows what the app shows.
+The four photos go into one picture, two by two, and the two workshop pictures into one, side by side.
+The flying workbenches get a short moving picture. Every color is changed to sRGB, so a browser shows what the app shows.
 """
 import glob
 import io
@@ -44,6 +45,9 @@ with tempfile.TemporaryDirectory() as shots:
     wanted["workshop"] = ["--no-queue", "--clear", "--workshop", *logo]
     wanted["workshop-waits"] = ["--no-queue", "--workshop", *logo]
     wanted["inbox"] = ["--inbox"]
+    # Six seconds of the flying workbenches, 8 pictures a second.
+    for n in range(48):
+        wanted[f"flying-{n:02d}"] = ["--no-queue", "--clear", "--flying", "--size", "1280x800", "--at", str(1000 + n / 8)]
     runs = [subprocess.Popen([jig, "--snapshot", f"{shots}/{name}.png", *flags]) for name, flags in wanted.items()]
     if any([run.wait() for run in runs]):
         sys.exit("a picture could not be drawn")
@@ -54,6 +58,8 @@ with tempfile.TemporaryDirectory() as shots:
     for n, image in enumerate(four):
         grid.paste(image, (n % 2 * (w + gap), n // 2 * (h + gap)))
     grid.save(f"{docs}/photos.jpg", quality=86, optimize=True, progressive=True)
+    frames = [picture(f"{shots}/flying-{n:02d}.png", 800) for n in range(48)]
+    frames[0].save(f"{docs}/flying.webp", save_all=True, append_images=frames[1:], duration=125, loop=0, quality=72, method=6)
     two = [picture(f"{shots}/{name}.png", 1000) for name in ("workshop", "workshop-waits")]
     pair = Image.new("RGB", (2 * w + gap, two[0].height), (255, 255, 255))
     for n, image in enumerate(two):

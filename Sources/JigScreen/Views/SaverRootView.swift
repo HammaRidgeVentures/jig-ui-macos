@@ -56,6 +56,7 @@ struct SaverRootView: View {
                         .transition(.opacity)
                 }
             }
+            .environment(\.backingStrength, background.backing)
             .animation(.easeInOut(duration: 0.3), value: session.pointerShown)
             .frame(width: geo.size.width, height: geo.size.height)
             // A click on any place that is not a link closes the screen.
@@ -123,16 +124,29 @@ enum Ink {
     static let stalled = blocked
 }
 
+/// How dark the backing is over the screensaver that shows now. See `SaverBackground.backing`.
+private struct BackingStrength: EnvironmentKey {
+    static let defaultValue = 0.72
+}
+
+extension EnvironmentValues {
+    var backingStrength: Double {
+        get { self[BackingStrength.self] }
+        set { self[BackingStrength.self] = newValue }
+    }
+}
+
 /// The backing behind text. Over a photo it is dark enough for white text to pass WCAG AA
 /// (4.5 to 1) on a pure white picture. Over a solid color it is a faint card.
 struct Backing: ViewModifier {
     let backed: Bool
     let scale: CGFloat
+    @Environment(\.backingStrength) private var strength
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20 * scale, style: .continuous)
         content.background(
-            shape.fill(backed ? Color.black.opacity(0.72) : Color.white.opacity(0.045))
+            shape.fill(backed ? Color.black.opacity(strength) : Color.white.opacity(0.045))
                 .overlay(shape.strokeBorder(Color.white.opacity(backed ? 0.16 : 0.09), lineWidth: 1))
         )
     }
