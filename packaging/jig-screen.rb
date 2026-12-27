@@ -7,8 +7,8 @@
 class JigScreen < Formula
   desc "Status screen for your Claude Code sessions when your Mac is idle"
   homepage "https://github.com/HammaRidgeVentures/jig-ui-macos"
-  url "https://github.com/HammaRidgeVentures/jig-ui-macos/releases/download/v0.21.0/jig-screen-0.21.0.tar.gz"
-  sha256 "80ce81eb53ead57e4ce18942ba1135b084bdeb646c1951665a66d6530792d32c"
+  url "https://github.com/HammaRidgeVentures/jig-ui-macos/releases/download/v0.22.0/jig-screen-0.22.0.tar.gz"
+  sha256 "acbfa5555ee32eee9383aa31568222cbe0416ad3fd68c669d1a56854bce2a065"
   license "MIT"
 
   depends_on macos: :ventura
