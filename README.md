@@ -30,9 +30,11 @@ When a session needs you, the photo turns gray, so the red stands out. You answe
 
 ![The screen with a question, a permission and a stalled session, over a photo that turned gray](docs/screen.png)
 
-Or pick the screensaver that moves. A flock of woodworking benches flies across the night, with a robot at work for each session:
+Or pick the screensaver that moves: **Screensaver**, then **Flying workbenches**, in the menu. A flock of woodworking benches flies across the night, with a robot at work for each session:
 
-![Woodworking benches fly across a night sky, past the moon and the clouds. Robots plane and saw at four of them](docs/flying.webp)
+[![Woodworking benches fly across a night sky, past the moon and the clouds. Robots plane and saw at four of them](docs/flying.webp)](docs/flying-workbenches.mp4)
+
+*[Watch what a bench does when its session needs you or finishes](docs/flying-workbenches.mp4), in 16 seconds.*
 
 With 12 agents at work, a project with one agent becomes a cell in a grid:
 
