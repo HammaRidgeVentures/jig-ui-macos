@@ -56,8 +56,10 @@ final class StatusStore: ObservableObject {
         let source = Settings.shared.source
         queue.async {
             let result = Result { () -> (StatusFile, [String: [Int]]?) in
-                if source == .claude { let (file, history) = try ClaudeTool.load(); return (file, history) }
-                return (try StatusStore.load(source), nil)
+                var (file, history): (StatusFile, [String: [Int]]?) = source == .claude ? try ClaudeTool.load() : (try StatusStore.load(source), nil)
+                // This Mac's plan limits, from the app's own step in the status line, when that one is newer.
+                if source != .sample && source != .crowd { file.limits = PlanLimits.newer(file.limits, StatusLineStep.reading()) }
+                return (file, history)
             }
             DispatchQueue.main.async {
                 self.loading = false
@@ -168,6 +170,8 @@ final class StatusStore: ObservableObject {
         copy.fleets = nil
         copy.counts = nil
         copy.decided = nil
+        // Plan limits need a step in the status line, which is off at first.
+        copy.limits = nil
         copy.queue = false
         return copy
     }

@@ -44,6 +44,10 @@ Jig Screen can read what your agents do from a file: pick **Data source**, then 
 - `startable` is optional: the repos Jig can open a new session in, each as `owner/name`. A click on a
   to-do count of one runs `jig start <owner/name> --next <count>`: a new session opens there with
   `/jig:next` typed in. Without it, a to-do count is no link.
+- `limits` is optional: Claude's plan limits, the newest reading on the Mac that wrote the file:
+  `{"at", "fiveHour": {"used", "resetsAt"}, "sevenDay": {"used", "resetsAt"}}`. `used` is the percent
+  used, 0 to 100. `at` is the time of the reply the reading came with. Either limit may be null. Without
+  it, no limits show, unless the app's own **Plan limits** step has a reading on this Mac.
 - `fleets` is optional: Jig's fleet runs (`jig fleet json`). A run has `run`, `repo`, `host`, `width`,
   `working`, `emptySlots`, `stopping` and `workers`. Each worker has `slot`, `state`,
   `issue`, `since`, `lastMove`, `lastMoveAt`, `stuck`, `background`, `log` and `claudeLog`. An agent whose

@@ -101,6 +101,8 @@ brew uninstall jig-screen
 From the code: turn off **Launch at login**, quit the app, and move `Jig Screen.app` from `/Applications`
 to the Trash. Then turn the macOS screen saver on again.
 
+Turned on **Plan limits**? Turn it off first, so your own status line is back.
+
 ## Set up macOS (do this once)
 
 Open **System Settings**, then **Lock Screen**.
@@ -132,6 +134,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 | **Data source** | Where the status comes from. The app picks one at the first start. See below. |
 | **What is Jig?** | Opens Jig's page. It shows on a Mac with no Jig. |
 | **Jig line on the screen** | The small line under the blocked list that says what Jig adds. Turn it off here. It shows on a Mac with no Jig. |
+| **Plan limits** | Shows how much of Claude's 5-hour and weekly limits you used. Off at first. See [Plan limits](#plan-limits). |
 | **Screensaver** | What the screen shows behind the clock and the panel: the flying workbenches, the built-in pictures, your own photos, or a plain color. |
 | **Logo** | A picture to the left of the time. You pick the file: PNG, JPEG, SVG or PDF. None at first. |
 | **Hot key** | A key that shows the screen from anywhere, and closes it. You pick it. None at first. |
@@ -209,9 +212,28 @@ The app reads the status once a minute for the icon, also while the screen is aw
   nothing on the screen moves.
 - The panel dims when the data is more than 2 minutes old.
 - The clock and the panel move a few points every 3 minutes. That guards against burn-in.
+- **Plan limits**, in the footer: how much of Claude's 5-hour limit and weekly limit you used, and
+  when each resets. Amber from 80%, red from 95%. A reading over 30 minutes old is dim, and the footer
+  says its age. With no reading, nothing shows. See [Plan limits](#plan-limits).
 - **A processor line**, along the bottom edge. It shows how busy this Mac is: empty is idle, the
   full width is every core full. Its color is the load too: green up to 30%, yellow at 60%, red from
   85%, with a soft glow. It reads this Mac's own processors every 2 seconds, with any data source.
+
+## Plan limits
+
+Claude Code tells its status line, and nothing else, how much of your plan's limits you used. So the
+numbers come from the status line. They need a Pro or Max plan, and show after a session's first reply.
+
+- **With Jig:** Jig's status line keeps them, and `jig status --json` passes them on as `limits`.
+  Nothing to turn on.
+- **With no Jig:** turn on **Plan limits** in the menu. It adds a step to the `statusLine` in
+  `~/.claude/settings.json`. The step saves each session's last reading in
+  `~/Library/Application Support/Jig Screen/limits`, then runs your own status line, so it still shows.
+  A copy of your settings as they were stays beside them, as `settings.json.jig-screen`. Turn it off,
+  and your old status line is back. Nothing else changed in the file since? Then the whole file is back
+  as it was.
+
+The newest reply on this Mac wins. Use on another device or on claude.ai shows at the next reply here.
 
 ## What waits on you
 

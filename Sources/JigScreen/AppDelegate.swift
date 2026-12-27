@@ -145,6 +145,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(tip)
         }
 
+        let limits = NSMenu()
+        let stepOn = StatusLineStep.isOn
+        let fromJig = !stepOn && settings.source == .jig && store.status?.limits != nil
+        if fromJig {
+            limits.addItem(note("Jig's status line gives them. Nothing to turn on."))
+        } else {
+            let toggle = action("Show Claude's plan limits", #selector(toggleLimits))
+            toggle.state = stepOn ? .on : .off
+            limits.addItem(toggle)
+            limits.addItem(.separator())
+            limits.addItem(note("Claude Code tells only its status line how much of your"))
+            limits.addItem(note("5-hour and weekly limits you used. On adds a step to"))
+            limits.addItem(note("the status line in ~/.claude/settings.json. Your own"))
+            limits.addItem(note("line still shows. Off puts your own line back."))
+            limits.addItem(note("Needs a Pro or Max plan."))
+        }
+        menu.addItem(submenu("Plan limits", limits, detail: fromJig ? "From Jig" : stepOn ? "On" : "Off"))
+
         // The screensavers first, then what each one can change.
         let background = NSMenu()
         for kind in [BackgroundKind.flying, .builtIn, .slideshow] {
@@ -203,6 +221,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "Quit Jig Screen", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
+    /// A line of words in a menu, which does nothing.
+    private func note(_ text: String) -> NSMenuItem {
+        let item = NSMenuItem(title: text, action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        return item
+    }
+
     private func action(_ title: String, _ selector: Selector) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
         item.target = self
@@ -229,6 +254,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func aboutJig() { NSWorkspace.shared.open(JigPage.url(from: .menu)) }
 
     @objc private func toggleJigTip() { settings.showsJigTip.toggle() }
+
+    @objc private func toggleLimits() {
+        do {
+            if StatusLineStep.isOn { try StatusLineStep.turnOff() } else { try StatusLineStep.turnOn() }
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "Jig Screen could not change Claude Code's status line"
+            alert.informativeText = error is StatusLineEdit.Problem
+                ? "~/.claude/settings.json is not in a shape it can read. Nothing changed."
+                : error.localizedDescription
+            alert.runModal()
+        }
+        store.refresh()
+    }
 
     @objc private func openInbox() { InboxWindow.show(store) }
 

@@ -18,6 +18,8 @@ public struct StatusFile: Decodable, Equatable {
     /// The repos Jig can open a new session in, on the Mac that wrote the file: "owner/name". A click on a
     /// to-do count then starts work there (`jig start --next`). Nil: an older Jig, or no Jig.
     public var startable: [String]?
+    /// Claude's plan limits, the newest reading on the Mac that wrote the file. Nil: no reading, or an older Jig.
+    public var limits: PlanLimits?
 
     /// The status comes from a Jig that takes answers (0.47.0 or newer): the inbox can show.
     public var hasInbox: Bool { decided != nil }
@@ -180,7 +182,7 @@ public struct StatusFile: Decodable, Equatable {
     }
 
     public init(updatedAt: Date, items: [Item], agents: [Agent], fleets: [Fleet]? = nil, counts: [String: Counts]? = nil,
-                decided: [Decided]? = nil, queue: Bool? = nil, startable: [String]? = nil) {
+                decided: [Decided]? = nil, queue: Bool? = nil, startable: [String]? = nil, limits: PlanLimits? = nil) {
         self.updatedAt = updatedAt
         self.items = items
         self.agents = agents
@@ -189,6 +191,7 @@ public struct StatusFile: Decodable, Equatable {
         self.decided = decided
         self.queue = queue
         self.startable = startable
+        self.limits = limits
     }
 
     /// A word this app doesn't know reads as `.other`, so a newer writer never breaks the screen.
@@ -244,6 +247,7 @@ public struct StatusFile: Decodable, Equatable {
             a.lastHeartbeat = agent.lastHeartbeat?.addingTimeInterval(by)
             return a
         }
+        copy.limits = limits?.moved(by: by)
         copy.fleets = fleets?.map { fleet in
             var f = fleet
             f.workers = fleet.workers.map { worker in

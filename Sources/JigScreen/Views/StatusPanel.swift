@@ -283,10 +283,48 @@ struct StatusPanel: View {
                     }
                 }
             }
-            Text("updated \(Elapsed.short(from: board.updatedAt, to: now)) ago" + (board.failed > 0 ? " · \(board.failed) failed" : ""))
+            if !board.limits.isEmpty { limits(board) }
+            Text("updated \(Elapsed.short(from: board.updatedAt, to: now)) ago" + (board.failed > 0 ? " · \(board.failed) failed" : "")
+                 + (board.limitsOld ? " · limits \(board.limitsAt.map { Elapsed.short(from: $0, to: now) + " old" } ?? "old")" : ""))
                 .font(.system(size: size(14)))
                 .monospacedDigit()
                 .foregroundStyle(Ink.label)
+        }
+    }
+
+    /// Claude's plan limits: the percent used of each, and when it resets. An old reading is dim.
+    private func limits(_ board: Board) -> some View {
+        HStack(alignment: .top, spacing: size(8)) {
+            ForEach(board.limits) { limit in
+                VStack(alignment: .leading, spacing: size(1)) {
+                    HStack(alignment: .firstTextBaseline, spacing: size(5)) {
+                        Text("\(limit.percent)%")
+                            .font(.system(size: size(20), weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(tone(limit.tone))
+                        Text(limit.label == "Week" ? "this week" : "5-hour limit")
+                            .font(.system(size: size(13), weight: .medium))
+                            .foregroundStyle(limit.tone == .plain ? Ink.secondary : tone(limit.tone))
+                            .lineLimit(1)
+                    }
+                    Text("resets \(PlanLimits.resets(limit.resetsAt, from: now))")
+                        .font(.system(size: size(12)))
+                        .monospacedDigit()
+                        .foregroundStyle(Ink.label)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .opacity(board.limitsOld ? 0.5 : 1)
+    }
+
+    private func tone(_ tone: PlanLimits.Tone) -> Color {
+        switch tone {
+        case .plain: return Ink.primary
+        case .high: return Ink.amber
+        case .full: return Ink.limitFull
         }
     }
 

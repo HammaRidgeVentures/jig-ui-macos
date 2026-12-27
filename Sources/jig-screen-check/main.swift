@@ -697,5 +697,58 @@ check("changes: a new session that is done already does not celebrate", true, fr
 fresh.note(cast(("cart", .busy)), muted: false, at: 30)
 check("changes: a session that is gone is forgotten", ["cart"], fresh.sessions.keys.sorted())
 
+// Plan limits.
+do {
+let plan = file.limits!
+check("limits: the sample has both", [62, 83], plan.shown(at: now).map(\.percent))
+check("limits: 80% is amber, under it plain", [PlanLimits.Tone.plain, .high], plan.shown(at: now).map(\.tone))
+check("limits: the board shows them, the 5-hour one first", ["5-hour", "Week"], board.limits.map(\.label))
+check("limits: a reading of 2 minutes is not old", false, board.limitsOld)
+check("limits: a reading of 40 minutes is old", true, Board(file, now: now.addingTimeInterval(40 * 60)).limitsOld)
+check("limits: a limit past its reset is gone", ["Week"], plan.shown(at: now.addingTimeInterval(3 * 3600)).map(\.label))
+check("limits: none left, none shown, and the panel is as before", [true, false],
+      [Board(file, now: now.addingTimeInterval(4 * 86400)).limits.isEmpty, Board(file, now: now.addingTimeInterval(4 * 86400)).limitsOld])
+var noLimits = file; noLimits.limits = nil
+check("limits: no reading takes no room", true, Board(noLimits, now: now).limits.isEmpty)
+check("limits: their line takes room from the lists", true,
+      Board(noLimits, now: now).layout(room: 420).workers >= board.layout(room: 420).workers)
+func tones(_ used: Double) -> PlanLimits.Tone {
+    PlanLimits(at: now, fiveHour: .init(used: used, resetsAt: now.addingTimeInterval(60)), sevenDay: nil).shown(at: now)[0].tone
+}
+check("limits: amber at 80, red at 95; 79.9 is not 80", [.plain, .high, .high, .full, .full], [79.9, 80, 94.9, 95, 120].map(tones))
+let us = Locale(identifier: "en_US"), utcZone = TimeZone(identifier: "UTC")!
+check("limits: a reset within the day is a time", "9:10 PM", PlanLimits.resets(plan.fiveHour!.resetsAt, from: now, locale: us, timeZone: utcZone).replacingOccurrences(of: "\u{202F}", with: " "))
+check("limits: a later reset has its day; a whole hour has no minutes", "Mon 5 PM",
+      PlanLimits.resets(plan.sevenDay!.resetsAt, from: now, locale: us, timeZone: utcZone).replacingOccurrences(of: "\u{202F}", with: " "))
+let line = Data(#"{"session_id":"s","transcript_path":"/t.jsonl","rate_limits":{"five_hour":{"used_percentage":23.5,"resets_at":1738425600},"seven_day":{"used_percentage":41}}}"#.utf8)
+let read = PlanLimits.statusLine(line, at: now)
+check("status line: the 5-hour limit reads", 23.5, read?.fiveHour?.used ?? 0)
+check("status line: a limit with no reset is none", true, read?.sevenDay == nil)
+check("status line: the reset is in Unix seconds", Date(timeIntervalSince1970: 1738425600), read?.fiveHour?.resetsAt ?? .distantPast)
+check("status line: its transcript", "/t.jsonl", PlanLimits.transcript(in: line) ?? "")
+check("status line: no limits, no reading", true, PlanLimits.statusLine(Data(#"{"session_id":"s"}"#.utf8), at: now) == nil)
+let older = PlanLimits(at: now.addingTimeInterval(-60), fiveHour: nil, sevenDay: nil)
+check("limits: the newer reading wins, either way round", [older.at, older.at, plan.at],
+      [PlanLimits.newer(older, plan), PlanLimits.newer(plan, older), PlanLimits.newer(nil, plan)].map { $0?.at })
+// The status line step: in, and out again as it was.
+let step = "sh \"/x/status-line.sh\""
+let mine = Data(#"{"model":"opus","statusLine":{"type":"command","command":"my-line","padding":2}}"#.utf8)
+let (stepped, before) = try StatusLineEdit.on(mine, step: step)
+check("step: on runs the step", true, StatusLineEdit.isOn(stepped, step: step))
+check("step: on keeps the other settings and the line's own", ["model": "opus", "padding": "2"],
+      { let j = try! JSONSerialization.jsonObject(with: stepped) as! [String: Any]
+        return ["model": j["model"] as! String, "padding": "\((j["statusLine"] as! [String: Any])["padding"]!)"] }())
+check("step: it runs the old command", "my-line", StatusLineEdit.command(in: before) ?? "")
+let back = try StatusLineEdit.off(stepped, step: step, before: before)!
+check("step: off puts the old line back", "my-line",
+      ((try! JSONSerialization.jsonObject(with: back) as! [String: Any])["statusLine"] as! [String: Any])["command"] as! String)
+let (fromNone, noneBefore) = try StatusLineEdit.on(nil, step: step)
+check("step: with no line before, off takes it out", true,
+      (try! JSONSerialization.jsonObject(with: try StatusLineEdit.off(fromNone, step: step, before: noneBefore)!) as! [String: Any])["statusLine"] == nil)
+check("step: a line changed since stays", true, try StatusLineEdit.off(mine, step: step, before: before) == nil)
+check("step: settings that are no JSON are left alone", StatusLineEdit.Problem.notJSON,
+      { do { _ = try StatusLineEdit.on(Data("{oops".utf8), step: step); return nil } catch { return error as? StatusLineEdit.Problem } }() ?? nil)
+}
+
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

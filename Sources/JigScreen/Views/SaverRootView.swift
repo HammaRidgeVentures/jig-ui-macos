@@ -124,6 +124,8 @@ enum Ink {
     static let working = Color(red: 0.42, green: 0.72, blue: 1.0)
     static let done = Color(red: 0.36, green: 0.86, blue: 0.52)
     static let stalled = blocked
+    /// A plan limit at 95% or more. A red apart from the session colors: a limit is no session.
+    static let limitFull = Color(red: 1.0, green: 0.20, blue: 0.62)
 }
 
 /// How dark the backing is over the screensaver that shows now. See `SaverBackground.backing`.

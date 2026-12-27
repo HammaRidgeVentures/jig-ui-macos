@@ -225,6 +225,12 @@ public struct Board: Equatable {
     /// There is a list of issues behind the sessions, so the panel shows its counts.
     public var hasQueue: Bool
     public var updatedAt: Date
+    /// Claude's plan limits that show, the 5-hour one first. Empty: no reading.
+    public var limits: [PlanLimits.Shown] = []
+    /// When that reading came. Nil: not known.
+    public var limitsAt: Date?
+    /// The reading is old: the panel dims it and says its age.
+    public var limitsOld = false
 
     /// Everything that waits on the owner: the blocked sessions and the issues.
     public var waitingCount: Int { blocked.count + decisions }
@@ -302,6 +308,9 @@ public struct Board: Equatable {
         repos = Board.repos(counts, startable: status.startable ?? [])
         start = Board.start(counts, startable: status.startable ?? [])
         updatedAt = status.updatedAt
+        limits = status.limits?.shown(at: now) ?? []
+        limitsAt = limits.isEmpty ? nil : status.limits?.at
+        limitsOld = !limits.isEmpty && status.limits?.isOld(at: now) == true
     }
 
     /// Alerts first, then what waits on the owner, then the most to do.
@@ -500,6 +509,8 @@ public struct Board: Equatable {
         /// A repo's row under the counts, and the gap above the first one.
         static let repoRow = 21.8
         static let repoGap = 3.0
+        /// The plan limits' line in the footer.
+        static let limits = 42.0
         /// The most repos with a row. The rest are a "+ N more" line.
         public static let repoLimit = 6
     }
@@ -518,6 +529,7 @@ public struct Board: Equatable {
             if tip { room -= Layout.tip }
         }
         room -= Layout.heading  // "Working" always shows, with a line when nobody works.
+        if !limits.isEmpty { room -= Layout.limits }
         room -= Double(min(fleets.count, Layout.fleetLimit)) * Layout.fleetLine
         if fleets.count > Layout.fleetLimit { room -= Layout.fleetLine }
 
