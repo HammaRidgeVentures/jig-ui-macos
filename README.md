@@ -19,7 +19,8 @@ It builds in about a minute. [More on the install](#install), and [how to remove
 - **No setup.** It asks Claude Code for its own sessions, in the terminal and in the desktop app. There
   is no plugin to add and no hook to write.
 - **Private.** It runs on your Mac, sends nothing anywhere, and changes nothing. It shows each session's
-  title and project, so people who walk by can read those. It never shows your messages or your code.
+  title and project, so people who walk by can read those. Turn on **Hide names** in the menu, and it
+  shows "Session 1", "Session 2" in their place. It never shows your messages or your code.
 - **Free and open.** MIT, in Swift, with no outside packages.
 
 It starts with these four pictures. Pick a folder of your own photos, and add your logo by the clock:
@@ -135,6 +136,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 | **What is Jig?** | Opens Jig's page. It shows on a Mac with no Jig. |
 | **Jig line on the screen** | The small line under the blocked list that says what Jig adds. Turn it off here. It shows on a Mac with no Jig. |
 | **Plan limits** | Shows how much of Claude's 5-hour and weekly limits you used. Off at first. See [Plan limits](#plan-limits). |
+| **Hide names** | Keeps session titles, projects, questions, issue numbers and computer names off the screen. Each session is "Session 1", "Session 2"; its state, what it does now and its time stay, and so do the counts. The flying workbenches leave out the project under each bench. A click on the screen opens no question and no log; the menu bar still opens the inbox. Off at first. |
 | **Screensaver** | What the screen shows behind the clock and the panel: the flying workbenches, the built-in pictures, your own photos, or a plain color. |
 | **Logo** | A picture to the left of the time. You pick the file: PNG, JPEG, SVG or PDF. None at first. |
 | **Hot key** | A key that shows the screen from anywhere, and closes it. You pick it. None at first. |
@@ -144,11 +146,16 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 The screen does not show by itself while a video, a call or a presentation keeps the display
 awake. The hot key and the hot corner show it anyway. Nothing shows over the lock screen.
 
+With **Hide names** on, the screen reads like this:
+
+![The screen with Hide names on: each session is Session 1, Session 2, with its state and its time](docs/hide-names.jpg)
+
 ### The menu bar icon
 
 The icon is a small agent's head. While agents work, three dots move inside it, and a number
 beside it says how many. A stalled agent is not counted. Hover to read the counts, with what
-waits on you. With **Reduce motion** on in macOS, the dots stay still.
+waits on you. The hover text names no session, so **Hide names** has nothing to hide there.
+With **Reduce motion** on in macOS, the dots stay still.
 
 The app reads the status once a minute for the icon, also while the screen is away.
 

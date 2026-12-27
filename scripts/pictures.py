@@ -45,6 +45,7 @@ with tempfile.TemporaryDirectory() as shots:
     wanted["flying"] = ["--no-queue", "--clear", "--flying", "--at", "64", *logo]
     wanted["flying-waits"] = ["--no-queue", "--flying", "--at", "119", *logo]
     wanted["inbox"] = ["--inbox"]
+    wanted["hide-names"] = ["--photos", f"{shots}/3", "--hide-names", *logo]
     # Six seconds of the flying workbenches, 8 pictures a second.
     for n in range(48):
         wanted[f"flying-{n:02d}"] = ["--no-queue", "--clear", "--flying", "--size", "1280x800", "--at", str(1000 + n / 8)]
@@ -68,6 +69,7 @@ with tempfile.TemporaryDirectory() as shots:
     for name in ("screen", "screen-jig"):
         picture(f"{shots}/{name}.png", 1920).save(f"{docs}/{name}.png", optimize=True)
     picture(f"{shots}/screen-12.png", 1920).save(f"{docs}/screen-12.jpg", quality=88, optimize=True, progressive=True)
+    picture(f"{shots}/hide-names.png", 1920).save(f"{docs}/hide-names.jpg", quality=88, optimize=True, progressive=True)
     picture(f"{shots}/inbox.png").save(f"{docs}/inbox.png", optimize=True)
     # The panel only, from a Retina picture.
     picture(f"{shots}/panel-12.png", box=(2150, 325, 2850, 1765)).save(f"{docs}/panel-12.png", optimize=True)

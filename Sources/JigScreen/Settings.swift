@@ -55,6 +55,9 @@ final class Settings: ObservableObject {
     /// The line under the blocked list that says what Jig adds. It never shows on a Mac with Jig.
     @Published var showsJigTip: Bool { didSet { defaults.set(showsJigTip, forKey: "showsJigTip") } }
 
+    /// The screen shows no session's title, project, question or issue number, for people who walk by. Off at first.
+    @Published var hidesNames: Bool { didSet { defaults.set(hidesNames, forKey: "hidesNames") } }
+
     static let idleChoices = [1, 2, 5, 10, 15, 30]
     static let photoChoices = [8, 12, 20, 30, 60]
     /// The solid colors on offer: a name and its hex value.
@@ -89,6 +92,7 @@ final class Settings: ObservableObject {
         }
         hotCorner = Corner(rawValue: defaults.string(forKey: "hotCorner") ?? "") ?? .off
         showsJigTip = defaults.object(forKey: "showsJigTip") as? Bool ?? true
+        hidesNames = defaults.bool(forKey: "hidesNames")
     }
 
     /// Reads the logo's file again, so a changed picture shows.

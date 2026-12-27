@@ -28,7 +28,7 @@ struct SaverRootView: View {
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in
                     let now = SaverRootView.frozenNow ?? timeline.date
                     let drift = Drift.offset(at: now)
-                    let board = store.status.map { Board($0, now: now) }
+                    let board = store.status.map { settings.hidesNames ? Board($0, now: now).hidingNames() : Board($0, now: now) }
                     let tip = board?.showsTip(hasJig: hasJig, isOn: settings.showsJigTip) ?? false
                     ZStack {
                         ClockView(now: now, logo: settings.logo, screenWidth: geo.size.width, scale: scale, backed: background.needsBacking)
@@ -37,7 +37,10 @@ struct SaverRootView: View {
                         StatusPanel(board: board,
                                     log: store.log, problem: store.problem, now: now, scale: scale, backed: background.needsBacking,
                                     room: Board.Layout.room(height: geo.size.height, scale: scale),
-                                    openInbox: store.status?.hasInbox == true ? session.openInbox : nil, showLog: session.showLog,
+                                    // With names hidden, a click from someone who walks by opens no question and no log.
+                                    // The menu bar still opens the inbox.
+                                    openInbox: store.status?.hasInbox == true && !settings.hidesNames ? session.openInbox : nil,
+                                    showLog: settings.hidesNames ? nil : session.showLog,
                                     aboutJig: tip ? session.aboutJig : nil,
                                     startWork: hasJig ? session.startWork : nil)
                             .offset(x: -drift.width, y: -drift.height)
@@ -49,8 +52,8 @@ struct SaverRootView: View {
                 CPUBar(width: geo.size.width, scale: scale, backed: background.needsBacking)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 if session.pointerShown {
-                    CloseHint(inbox: store.status.map { $0.hasInbox && Board($0, now: Date()).waitingCount > 0 } ?? false,
-                              fleet: store.status.map { Board($0, now: Date()).workers.contains { $0.fleet != nil } } ?? false,
+                    CloseHint(inbox: !settings.hidesNames && store.status.map { $0.hasInbox && Board($0, now: Date()).waitingCount > 0 } ?? false,
+                              fleet: !settings.hidesNames && store.status.map { Board($0, now: Date()).workers.contains { $0.fleet != nil } } ?? false,
                               start: hasJig && store.status.map { Board($0, now: Date()).start != nil } ?? false,
                               scale: scale, backed: background.needsBacking)
                         .padding(44 * scale)

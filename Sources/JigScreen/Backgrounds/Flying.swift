@@ -36,6 +36,7 @@ final class FlyingMemory: ObservableObject {
 struct FlyingView: View {
     let muted: Bool
     @EnvironmentObject private var store: StatusStore
+    @EnvironmentObject private var settings: Settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var memory = FlyingMemory()
     /// A picture drawn for the docs stops the moves at this second, so two runs draw the same picture.
@@ -47,7 +48,8 @@ struct FlyingView: View {
         // The cast changes once a second at most. The moves are drawn 30 times a second.
         TimelineView(.periodic(from: .now, by: 1)) { slow in
             let now = SaverRootView.frozenNow ?? slow.date
-            let shop = store.status.map { Workshop(Board($0, now: now), now: now) } ?? .empty
+            let all = store.status.map { Workshop(Board($0, now: now), now: now) } ?? .empty
+            let shop = settings.hidesNames ? all.hidingNames() : all
             // A still picture has no moves: each state shows at once. So has the screen of an owner who
             // asked macOS to reduce motion.
             let still = reduceMotion || FlyingView.frozenAt != nil

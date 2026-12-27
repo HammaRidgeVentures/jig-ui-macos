@@ -75,7 +75,7 @@ struct WorkerRow: View {
         return VStack(alignment: .leading, spacing: size(2)) {
             HStack(alignment: .center, spacing: size(5)) {
                 PulseOrb(pulse: pulse, scale: scale * 0.74, offset: PulseOrb.offset(for: worker.name))
-                Text(worker.project)
+                Text(worker.project.isEmpty ? worker.task : worker.project)
                     .font(.system(size: size(15), weight: .semibold))
                     .foregroundStyle(pulse == .quiet ? Ink.secondary : Ink.primary)
                     .lineLimit(1)

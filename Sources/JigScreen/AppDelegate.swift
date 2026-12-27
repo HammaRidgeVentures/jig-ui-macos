@@ -163,6 +163,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         menu.addItem(submenu("Plan limits", limits, detail: fromJig ? "From Jig" : stepOn ? "On" : "Off"))
 
+        let names = action("Hide names", #selector(toggleNames))
+        names.state = settings.hidesNames ? .on : .off
+        menu.addItem(names)
+
         // The screensavers first, then what each one can change.
         let background = NSMenu()
         for kind in [BackgroundKind.flying, .builtIn, .slideshow] {
@@ -268,6 +272,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         store.refresh()
     }
+
+    @objc private func toggleNames() { settings.hidesNames.toggle() }
 
     @objc private func openInbox() { InboxWindow.show(store) }
 

@@ -586,6 +586,45 @@ public struct Board: Equatable {
     public func isStale(now: Date) -> Bool { now.timeIntervalSince(updatedAt) > Board.staleAfter }
 }
 
+extension Board {
+    /// The same board with no names on it, for a screen that people walk by. Each session is "Session 1",
+    /// "Session 2", top to bottom. No title, project, question, issue number or computer's name is left.
+    /// The counts, the states, what each agent does now and the times stay. The repos' rows go: their names
+    /// are projects.
+    public func hidingNames() -> Board {
+        var copy = self
+        var number = 0
+        func next() -> String { number += 1; return "Session \(number)" }
+        copy.blocked = blocked.map { wait in
+            var w = wait
+            w.title = next()
+            w.agent = nil
+            w.issue = nil
+            return w
+        }
+        copy.workers = workers.map { worker in
+            var w = worker
+            w.task = next()
+            w.project = ""
+            w.issue = nil
+            return w
+        }
+        copy.finished = finished.map { session in
+            var f = session
+            f.title = next()
+            return f
+        }
+        copy.fleets = fleets.map { fleet in
+            var f = fleet
+            f.name = "fleet"
+            f.host = nil
+            return f
+        }
+        copy.repos = []
+        return copy
+    }
+}
+
 public enum Elapsed {
     /// A short length of time: "45s", "12m", "1h 05m", "2d 3h".
     public static func short(_ seconds: TimeInterval) -> String {

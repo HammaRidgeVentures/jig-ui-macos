@@ -750,5 +750,23 @@ check("step: settings that are no JSON are left alone", StatusLineEdit.Problem.n
       { do { _ = try StatusLineEdit.on(Data("{oops".utf8), step: step); return nil } catch { return error as? StatusLineEdit.Problem } }() ?? nil)
 }
 
+// Hide names: the screen shows no title, project, question, issue number or computer, and the counts stay.
+let hidden = board.hidingNames()
+let shown = hidden.blocked.flatMap { [$0.title, $0.origin] } + hidden.workers.flatMap { [$0.line, $0.project] }
+    + hidden.finished.map(\.title) + hidden.fleets.flatMap { [$0.name, $0.host ?? ""] } + hidden.repos.map(\.name)
+let secrets = Set(file.items.map(\.title) + file.agents.map(\.name) + ["shop", "site", "docs", "feeds", "news", "mini", "#"])
+check("hide names: no name is left on the panel", [String](), shown.filter { text in secrets.contains { !$0.isEmpty && text.contains($0) } })
+check("hide names: each session is numbered, top to bottom",
+      (1...(board.blocked.count + board.workers.count + board.finished.count)).map { "Session \($0)" },
+      hidden.blocked.map(\.title) + hidden.workers.map(\.task) + hidden.finished.map(\.title))
+check("hide names: the counts stay", [board.blocked.count, board.workers.count, board.finished.count, board.decisions, board.queued, board.shipped, board.waitingCount],
+      [hidden.blocked.count, hidden.workers.count, hidden.finished.count, hidden.decisions, hidden.queued, hidden.shipped, hidden.waitingCount])
+check("hide names: the states and what each agent does stay", board.workers.map { "\($0.stalled) \($0.action ?? "") \($0.fleet != nil)" },
+      hidden.workers.map { "\($0.stalled) \($0.action ?? "") \($0.fleet != nil)" })
+check("hide names: the agents share one list, with no project above it", [""], hidden.groups.map(\.project))
+check("hide names: no project's name under a bench", [""], Array(Set(Workshop(board, now: now).hidingNames().benches.map(\.label))))
+check("hide names: a bench keeps its craft and its name", Workshop(board, now: now).benches.map { "\($0.name) \($0.craft)" },
+      Workshop(board, now: now).hidingNames().benches.map { "\($0.name) \($0.craft)" })
+
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

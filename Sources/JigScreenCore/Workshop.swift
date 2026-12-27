@@ -92,6 +92,18 @@ public struct Workshop: Equatable {
         hidden = all.count - benches.count
     }
 
+    /// The same benches with no project's name under them. A bench keeps its session's name, so it
+    /// keeps its craft and its moves: the name is never drawn.
+    public func hidingNames() -> Workshop {
+        var copy = self
+        copy.benches = benches.map { bench in
+            var b = bench
+            b.label = ""
+            return b
+        }
+        return copy
+    }
+
     /// How far a session's birdhouse is built, from 0 to 1. It grows with the session's tool calls, fast at
     /// first and then slower: the walls are full near 60 calls (0.95). With no count of tool calls, the time
     /// since the session started stands in, as a call every 15 seconds.

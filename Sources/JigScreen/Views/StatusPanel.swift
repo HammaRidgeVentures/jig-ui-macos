@@ -213,10 +213,13 @@ struct StatusPanel: View {
         VStack(alignment: .leading, spacing: size(density == .full ? 9 : 7)) {
             // The name sits close to its first agent, so a project of one is no taller than a row with a name in it.
             VStack(alignment: .leading, spacing: size(density == .full ? 4 : 3)) {
-                Text(group.project)
-                    .font(.system(size: size(16), weight: .bold))
-                    .foregroundStyle(Ink.primary)
-                    .lineLimit(1)
+                // With names hidden, the agents have no project to stand under.
+                if !group.project.isEmpty {
+                    Text(group.project)
+                        .font(.system(size: size(16), weight: .bold))
+                        .foregroundStyle(Ink.primary)
+                        .lineLimit(1)
+                }
                 if let first = group.workers.first { row(first, density) }
             }
             ForEach(Array(group.workers.dropFirst())) { worker in row(worker, density) }
