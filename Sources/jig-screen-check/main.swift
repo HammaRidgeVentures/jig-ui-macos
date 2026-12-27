@@ -768,5 +768,36 @@ check("hide names: no project's name under a bench", [""], Array(Set(Workshop(bo
 check("hide names: a bench keeps its craft and its name", Workshop(board, now: now).benches.map { "\($0.name) \($0.craft)" },
       Workshop(board, now: now).hidingNames().benches.map { "\($0.name) \($0.craft)" })
 
+// The sound: once as a session starts to wait on the owner while the screen shows.
+func waiting(_ ids: [String], since: Date? = nil, done: [String] = []) -> [Board.Wait] {
+    let items = ids.map { StatusFile.Item(id: "session:\($0)", title: $0, kind: .question, state: .waitingUser, agent: $0, waitingSince: since) }
+        + done.map { StatusFile.Item(id: "session:\($0)", title: $0, kind: .question, state: .done, agent: $0, completedAt: now) }
+    return Board(StatusFile(updatedAt: now, items: items, agents: []), now: now).blocked
+}
+var chime = Chime(blocked: waiting(["a"]), now: now)
+check("sound: none while nothing changes", false, chime.update(blocked: waiting(["a"]), now: now.addingTimeInterval(15)))
+check("sound: plays once as a session blocks", [true, false], [chime.update(blocked: waiting(["a", "b"]), now: now.addingTimeInterval(120)),
+                                                         chime.update(blocked: waiting(["a", "b"]), now: now.addingTimeInterval(135))])
+var blockedBefore = Chime(blocked: [], now: now)
+check("sound: not for a session that was blocked before the screen came up", false,
+      blockedBefore.update(blocked: waiting(["old"], since: now.addingTimeInterval(-300)), now: now.addingTimeInterval(15)))
+var finishing = Chime(blocked: [], now: now)
+check("sound: not for a finished session", false, finishing.update(blocked: waiting([], done: ["x"]), now: now.addingTimeInterval(15)))
+var quick = Chime(blocked: [], now: now)
+check("sound: not more than once a minute", [true, false, false, true],
+      [quick.update(blocked: waiting(["a"]), now: now.addingTimeInterval(10)),
+       quick.update(blocked: waiting(["a", "b"]), now: now.addingTimeInterval(40)),
+       quick.update(blocked: waiting(["a", "b"]), now: now.addingTimeInterval(80)),
+       quick.update(blocked: waiting(["a", "b", "c"]), now: now.addingTimeInterval(90))])
+var reopened = Chime(blocked: [], now: now.addingTimeInterval(20), lastPlayed: quick.lastPlayed)
+check("sound: a screen closed and opened again keeps the minute", [false, true],
+      [reopened.update(blocked: waiting(["d"]), now: now.addingTimeInterval(120)),
+       reopened.update(blocked: waiting(["d", "e"]), now: now.addingTimeInterval(160))])
+var asksAgain = Chime(blocked: [], now: now)
+check("sound: a session that asks again after an answer plays again", [true, false, true],
+      [asksAgain.update(blocked: waiting(["a"]), now: now.addingTimeInterval(10)),
+       asksAgain.update(blocked: [], now: now.addingTimeInterval(80)),
+       asksAgain.update(blocked: waiting(["a"]), now: now.addingTimeInterval(95))])
+
 print("\(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

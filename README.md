@@ -137,6 +137,7 @@ A mouse move does not close the screen. It shows the pointer, so you can click w
 | **Jig line on the screen** | The small line under the blocked list that says what Jig adds. Turn it off here. It shows on a Mac with no Jig. |
 | **Plan limits** | Shows how much of Claude's 5-hour and weekly limits you used. Off at first. See [Plan limits](#plan-limits). |
 | **Hide names** | Keeps session titles, projects, questions, issue numbers and computer names off the screen. Each session is "Session 1", "Session 2"; its state, what it does now and its time stay, and so do the counts. The flying workbenches leave out the project under each bench. A click on the screen opens no question and no log; the menu bar still opens the inbox. Off at first. |
+| **Sound** | Plays one of the Mac's alert sounds when a session starts to wait on you while the screen shows. A session that waited before the screen came up plays nothing, and so does a finished one. Once a minute at most. It follows the Mac's volume; a Focus mode does not silence it, because reading Focus needs a permission. Picking a sound plays it once. Off at first. |
 | **Screensaver** | What the screen shows behind the clock and the panel: the flying workbenches, the built-in pictures, your own photos, or a plain color. |
 | **Logo** | A picture to the left of the time. You pick the file: PNG, JPEG, SVG or PDF. None at first. |
 | **Hot key** | A key that shows the screen from anywhere, and closes it. You pick it. None at first. |

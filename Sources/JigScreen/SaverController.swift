@@ -53,6 +53,10 @@ final class SaverController {
     private var session: SaverSession?
     private var rehide: DispatchWorkItem?
     private var modifiers: NSEvent.ModifierFlags = []
+    private var chime: Chime?
+    /// When the sound last played, in any showing.
+    private var lastChime = Date.distantPast
+    private var listening: AnyCancellable?
     /// When the screen last closed. A hot key press that closed it must not open it again.
     private(set) var lastDismissed = Date.distantPast
 
@@ -86,6 +90,7 @@ final class SaverController {
         }
         self.session = session
         modifiers = NSEvent.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        listenForWaits()
         store.startPolling(showing: true)
         Settings.shared.loadLogo()
         meter.start()
@@ -143,6 +148,8 @@ final class SaverController {
         observers.forEach { NotificationCenter.default.removeObserver($0); NSWorkspace.shared.notificationCenter.removeObserver($0) }
         observers = []
         lastDismissed = Date()
+        listening = nil
+        chime = nil
         store.startPolling(showing: InboxWindow.isOpen)
         meter.stop()
         rehide?.cancel()
@@ -225,6 +232,20 @@ final class SaverController {
     }
 
     /// Shows the pointer while the mouse moves, and hides it again after 3 still seconds.
+    /// Plays the picked sound as a session starts to wait on the owner. The Mac's own volume applies.
+    private func listenForWaits() {
+        let now = Date()
+        chime = Chime(blocked: store.status.map { Board($0, now: now).blocked } ?? [], now: now, lastPlayed: lastChime)
+        listening = store.$status.dropFirst().compactMap { $0 }.receive(on: DispatchQueue.main).sink { [weak self] status in
+            guard let self, self.chime != nil else { return }
+            let now = Date()
+            guard self.chime!.update(blocked: Board(status, now: now).blocked, now: now),
+                  let name = Settings.shared.sound else { return }
+            self.lastChime = now
+            NSSound(named: name)?.play()
+        }
+    }
+
     private func showPointer() {
         if cursorHidden { NSCursor.unhide(); cursorHidden = false }
         if session?.pointerShown == false { session?.pointerShown = true }

@@ -58,6 +58,15 @@ final class Settings: ObservableObject {
     /// The screen shows no session's title, project, question or issue number, for people who walk by. Off at first.
     @Published var hidesNames: Bool { didSet { defaults.set(hidesNames, forKey: "hidesNames") } }
 
+    /// The system sound the screen plays as a session starts to wait on the owner. Nil: none, at first.
+    @Published var sound: String? { didSet { defaults.set(sound, forKey: "sound") } }
+
+    /// The Mac's own alert sounds, by name: "Glass", "Ping".
+    static let sounds: [String] = {
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: "/System/Library/Sounds")) ?? []
+        return files.map { ($0 as NSString).deletingPathExtension }.sorted()
+    }()
+
     static let idleChoices = [1, 2, 5, 10, 15, 30]
     static let photoChoices = [8, 12, 20, 30, 60]
     /// The solid colors on offer: a name and its hex value.
@@ -93,6 +102,7 @@ final class Settings: ObservableObject {
         hotCorner = Corner(rawValue: defaults.string(forKey: "hotCorner") ?? "") ?? .off
         showsJigTip = defaults.object(forKey: "showsJigTip") as? Bool ?? true
         hidesNames = defaults.bool(forKey: "hidesNames")
+        sound = defaults.string(forKey: "sound")
     }
 
     /// Reads the logo's file again, so a changed picture shows.

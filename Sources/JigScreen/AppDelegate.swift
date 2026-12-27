@@ -167,6 +167,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         names.state = settings.hidesNames ? .on : .off
         menu.addItem(names)
 
+        let sounds = NSMenu()
+        let silent = action("Off", #selector(pickSound(_:)))
+        silent.state = settings.sound == nil ? .on : .off
+        sounds.addItem(silent)
+        sounds.addItem(.separator())
+        for name in Settings.sounds {
+            let item = action(name, #selector(pickSound(_:)))
+            item.representedObject = name
+            item.state = settings.sound == name ? .on : .off
+            sounds.addItem(item)
+        }
+        sounds.addItem(.separator())
+        sounds.addItem(note("Plays once as a session starts to wait on you"))
+        sounds.addItem(note("while the screen shows. Once a minute at most."))
+        menu.addItem(submenu("Sound", sounds, detail: settings.sound ?? "Off"))
+
         // The screensavers first, then what each one can change.
         let background = NSMenu()
         for kind in [BackgroundKind.flying, .builtIn, .slideshow] {
@@ -274,6 +290,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleNames() { settings.hidesNames.toggle() }
+
+    /// Picks the sound, and plays it once so the owner hears it.
+    @objc private func pickSound(_ item: NSMenuItem) {
+        settings.sound = item.representedObject as? String
+        if let name = settings.sound { NSSound(named: name)?.play() }
+    }
 
     @objc private func openInbox() { InboxWindow.show(store) }
 
