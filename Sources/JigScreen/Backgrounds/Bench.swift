@@ -7,7 +7,7 @@ import SwiftUI
 /// on its end, and stout legs on sled feet. It flies on a small jet under each foot.
 /// Every move comes from `time` and from what the bench is in the middle of, so a frame can be drawn again.
 struct BenchArt {
-    /// How gray the picture is, from 0 to 1. While something waits on the owner every color is gray,
+    /// How gray the picture is, from 0 to 1. While a session waits on the owner every color is gray,
     /// and red is the one color left.
     let gray: Double
     let time: Double
@@ -28,7 +28,7 @@ struct BenchArt {
 
     // MARK: Colors
 
-    /// A color of the picture. It turns gray while something waits on the owner.
+    /// A color of the picture. It turns gray while a session waits on the owner.
     func ink(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> Color {
         guard gray > 0 else { return Color(red: r, green: g, blue: b, opacity: a) }
         let mid = 0.30 * r + 0.59 * g + 0.11 * b

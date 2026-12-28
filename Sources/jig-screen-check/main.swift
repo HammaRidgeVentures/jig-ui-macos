@@ -30,6 +30,11 @@ let second = StatusFile(updatedAt: now, items: [.init(id: "session:x", title: "?
 check("blocked: a second session of a project shows the project, with no number", "shop · #7", Board(second, now: now).blocked[0].origin)
 check("decisions: the issues that wait, outside every session", 2, board.decisions)
 check("waiting: the blocked sessions and the decisions", 4, board.waitingCount)
+// The background turns gray for a blocked session only. A question in the inbox keeps the color.
+let inboxOnly = StatusFile(updatedAt: now, items: file.items.filter { !($0.state == .waitingUser && ($0.id.hasPrefix("session:") || $0.agent != nil)) }, agents: file.agents)
+check("gray: a blocked session turns the background gray", true, Board.turnsGray(file))
+check("gray: a question in the inbox alone keeps the color", [0, 0, 2],
+      [Board.turnsGray(inboxOnly) ? 1 : 0, Board(inboxOnly, now: now).blocked.count, Board(inboxOnly, now: now).decisions])
 // The inbox: what waits on the owner, as cards with answers.
 let inbox = Inbox(file)
 check("inbox: a question with a date comes first", ["site#77", "shop#212"], inbox.cards.map(\.name))

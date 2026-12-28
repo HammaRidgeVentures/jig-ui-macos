@@ -85,7 +85,7 @@ enum FlyingFilm {
             let frame = frames[index]
             let now = start.addingTimeInterval(max(0, frame.second))
             let shop = Workshop(Board(frame.status, now: now), now: now)
-            let muted = frame.status.items.contains { $0.state == .waitingUser }
+            let muted = Board.turnsGray(frame.status)
             // The first frame of the story is the screen as it opens. Each later cast is a change.
             if frame.isLead {
                 changes = WorkshopChanges()

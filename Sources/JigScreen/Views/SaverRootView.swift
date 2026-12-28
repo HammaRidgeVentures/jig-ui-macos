@@ -22,7 +22,7 @@ struct SaverRootView: View {
             // share of any screen: a full panel fits a small laptop, and a big display reads from far off.
             let scale = min(1.6, max(0.85, geo.size.height / 980))
             let background = Backgrounds.current(settings)
-            let someoneWaits = store.status?.items.contains { $0.state == .waitingUser } ?? false
+            let someoneWaits = store.status.map(Board.turnsGray) ?? false
             ZStack {
                 if showsBackground { background.view(screenIndex: screenIndex, muted: someoneWaits) }
                 TimelineView(.periodic(from: .now, by: 1)) { timeline in

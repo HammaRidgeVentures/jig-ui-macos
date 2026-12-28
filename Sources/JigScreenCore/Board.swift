@@ -257,6 +257,12 @@ public struct Board: Equatable {
         item.id.hasPrefix("session:") || item.agent != nil
     }
 
+    /// A session waits on the owner, so the background turns gray. A question in the inbox does not
+    /// count: it has its amber count, and the gray always agrees with the Blocked list.
+    public static func turnsGray(_ status: StatusFile) -> Bool {
+        status.items.contains { $0.state == .waitingUser && isSession($0) }
+    }
+
     public init(_ status: StatusFile, now: Date, calendar: Calendar = .current) {
         let waits = status.items
             .filter { $0.state == .waitingUser }

@@ -11,7 +11,7 @@ protocol SaverBackground {
     /// How dark the backing is, from 0 to 1. A photo shows through it a little. Things that move behind
     /// the text do not: they pass behind the clock and the panel.
     var backing: Double { get }
-    /// `muted`: something waits on the owner, so the background gives up its color and amber is the only one.
+    /// `muted`: a session waits on the owner, so the background gives up its color and amber is the only one.
     func view(screenIndex: Int, muted: Bool) -> AnyView
 }
 

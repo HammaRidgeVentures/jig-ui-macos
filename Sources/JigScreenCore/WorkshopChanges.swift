@@ -264,7 +264,7 @@ public struct WorkshopChanges: Equatable {
     }
 
     /// Takes a new cast, at `time`. The first cast is what the screen opens on, and gives no move.
-    /// `muted`: something waits on the owner, so the sky is gray.
+    /// `muted`: a session waits on the owner, so the sky is gray.
     /// `places`: where a session's bench is now, from left to right, when the caller knows. A bench that
     /// begins to wait takes the place in the row that is on its way, so no bench crosses another.
     public mutating func note(_ cast: Workshop, muted: Bool, at time: Double, places: ((String) -> Double?)? = nil) {

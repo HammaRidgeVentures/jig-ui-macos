@@ -182,8 +182,8 @@ The app reads the status once a minute for the icon, also while the screen is aw
     one that is done and waits for you to archive it (🟢).
   - A count of zero is gray. So color on the panel always means something is there.
 - **Blocked on you.** The three sessions that have waited longest: the session's name, its project, why
-  it waits, and how long. With Jig, the question itself and the issue. With a photo background, the photos turn gray while anything waits on
-  you, so the panel's colors stand out.
+  it waits, and how long. With Jig, the question itself and the issue. With a photo background, the photos turn gray while a session waits on
+  you, so the panel's colors stand out. A question in the inbox keeps the color: its count is amber.
 - **Working.** A project's name shows once. Under it is one row for each agent at work there: its
   task, and how long. A task on an issue starts with the issue's number. Each row is live:
   - **A pulse.** It pings about once a second when the agent called a tool in the last 30 seconds.
