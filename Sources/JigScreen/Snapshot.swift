@@ -4,7 +4,7 @@ import JigScreenCore
 
 /// Draws the screen into a PNG with no display and no permission. For the README and for checks.
 ///
-///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json|claude] [--no-queue] [--photos <folder> | --new | --flying [--at 12.5]] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--hide-names] [--battery 18] [--inbox]
+///   JigScreen --snapshot out.png [--size 1440x900] [--source status.json|claude] [--no-queue] [--photos <folder> | --new | --flying [--at 12.5]] [--clear] [--agents 12] [--cpu 0.38] [--logo logo.png] [--hide-names] [--battery 18] [--inbox [--unfold shop#42] [--all-picks]]
 ///
 /// `--clear` empties the waiting list, to show the screen with nothing waiting.
 /// `--new` keeps the background a new install starts with. Without it, the background is black.
@@ -17,7 +17,7 @@ import JigScreenCore
 /// `--hide-names` draws the screen with the menu's **Hide names** on.
 /// `--battery P` draws it as a Mac on its battery at P percent. Without it, the picture has no battery.
 /// `--inbox` draws the window with what waits on you, in place of the screen. `--unfold shop#42` opens
-/// that issue's question, or its pick made without asking.
+/// that issue's question, or its pick made without asking. `--all-picks` shows every pick, as **Show all** does.
 enum Snapshot {
     private static var window: NSWindow?
 
@@ -70,12 +70,15 @@ enum Snapshot {
 
         if arguments.contains("--inbox") {
             let model = InboxModel(store: store)
+            model.showsAllPicks = arguments.contains("--all-picks")
             if let first = value("--unfold") {
                 let inbox = Inbox(store.status!)
                 // A question's card, or else the first pick made without asking on that issue.
                 model.unfolded = inbox.cards.first(where: { $0.name == first })?.id ?? inbox.decided.first(where: { $0.name == first })?.id ?? ""
             }
-            draw(NSHostingView(rootView: InboxView(model: model).background(Color(nsColor: .windowBackgroundColor))),
+            let host = NSHostingView(rootView: InboxView(model: model))
+            host.appearance = NSAppearance(named: .darkAqua)
+            draw(host,
                  size: value("--size") == nil ? CGSize(width: 480, height: 640) : size, to: path, after: 1)
             return
         }

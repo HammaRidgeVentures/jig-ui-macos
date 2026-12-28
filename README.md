@@ -249,13 +249,17 @@ The newest reply on this Mac wins. Use on another device or on claude.ai shows a
 ![The inbox, from the sample data](docs/inbox.png)
 
 The inbox comes with [Jig](#with-jig). It is a small window with one card for each thing that waits on you.
+It has the panel's look: three counts on top, then a list under each colored heading. A card says how
+long it has waited.
 
 - **A question** has its answers as buttons. The first one is Jig's pick. A press writes your answer
   on the GitHub issue at once, and an agent takes it from there.
 - **Later** puts it off. **More** shows what each answer does, and takes your own words.
-- **A session that stopped for you** has a button that opens it in the Claude app.
-- **Decided for you** lists the picks Jig made without asking in the last 7 days. **Change** hands one
-  back to an agent, with your words.
+- **Blocked on you** lists each session that stopped for you. Its button opens the session in the Claude app.
+- **Decided for you** lists the picks Jig made without asking in the last 7 days, newest first, with
+  how long ago each was made. **Change** hands one back to an agent, with your words. The list shows 8;
+  **Show all** shows the rest.
+- With nothing waiting, one green line says so.
 
 The cards come from the same status as the screen, so the two never differ. The buttons run Jig's own
 tool on this Mac, also when the status comes from another Mac.

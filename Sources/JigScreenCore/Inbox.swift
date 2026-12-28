@@ -77,6 +77,19 @@ public struct Decided: Decodable, Equatable {
     public var issue: Int
     public var pick: String
     public var why: String?
+    /// When it was picked. Nil: an older Jig, or a time that does not read.
+    public var at: Date?
+
+    private enum Key: String, CodingKey { case repo, issue, pick, why, at }
+
+    public init(from decoder: Decoder) throws {
+        let box = try decoder.container(keyedBy: Key.self)
+        repo = try box.decode(String.self, forKey: .repo)
+        issue = try box.decode(Int.self, forKey: .issue)
+        pick = try box.decode(String.self, forKey: .pick)
+        why = try box.decodeIfPresent(String.self, forKey: .why)
+        at = try? box.decode(Date.self, forKey: .at)
+    }
 }
 
 /// What waits on the owner, as cards with answers, and what was decided without asking. It is worked
@@ -89,6 +102,8 @@ public struct Inbox: Equatable {
         public var title: String
         public var url: URL?
         public var ask: Ask?
+        /// Since when it waits.
+        public var since: Date?
         /// The issue and the time of its question: a new question on the issue is another card.
         public var id: String { "\(repo)#\(number)@\(ask?.at ?? "")" }
         public var name: String { "\(Inbox.short(repo))#\(number)" }
@@ -99,6 +114,9 @@ public struct Inbox: Equatable {
         public var id: String
         public var title: String
         public var agent: String?
+        /// It waits for a yes to a step, not for an answer to a question.
+        public var isApproval = false
+        public var since: Date?
     }
 
     public struct Pick: Equatable, Identifiable {
@@ -106,6 +124,7 @@ public struct Inbox: Equatable {
         public var issue: Int
         public var pick: String
         public var why: String
+        public var at: Date?
         public var id: String { "pick:\(repo)#\(issue):\(pick)" }
         public var name: String { "\(Inbox.short(repo))#\(issue)" }
     }
@@ -119,21 +138,32 @@ public struct Inbox: Equatable {
 
     public static func short(_ repo: String) -> String { repo.split(separator: "/").last.map(String.init) ?? repo }
 
+    /// How long ago, in one unit: "just now", "12m ago", "5h ago", "2d ago". Nil: the time is not known.
+    public static func ago(_ then: Date?, at now: Date) -> String? {
+        guard let then else { return nil }
+        let seconds = max(0, Int(now.timeIntervalSince(then)))
+        if seconds < 60 { return "just now" }
+        if seconds < 3600 { return "\(seconds / 60)m ago" }
+        if seconds < 86400 { return "\(seconds / 3600)h ago" }
+        return "\(seconds / 86400)d ago"
+    }
+
     public init(_ status: StatusFile) {
         let waits = status.items.filter { $0.state == .waitingUser }
             .sorted { ($0.waitingSince ?? .distantFuture) < ($1.waitingSince ?? .distantFuture) }
         sessions = waits.filter { $0.id.hasPrefix("session:") }
-            .map { Stopped(id: String($0.id.dropFirst("session:".count)), title: $0.title, agent: $0.agent) }
+            .map { Stopped(id: String($0.id.dropFirst("session:".count)), title: $0.title, agent: $0.agent,
+                           isApproval: $0.kind == .approval, since: $0.waitingSince) }
         let all: [Card] = waits.compactMap { item in
             guard !item.id.hasPrefix("session:"), let hash = item.id.lastIndex(of: "#"),
                   let number = Int(item.id[item.id.index(after: hash)...]) else { return nil }
             let link = item.url.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
             return Card(repo: String(item.id[..<hash]), number: number, title: item.title, url: link,
-                        ask: item.ask.flatMap { $0.isWhole ? $0 : nil })
+                        ask: item.ask.flatMap { $0.isWhole ? $0 : nil }, since: item.waitingSince)
         }
         let dated = all.filter { !($0.ask?.due ?? "").isEmpty }.sorted { $0.ask!.due < $1.ask!.due }
         cards = dated + all.filter { ($0.ask?.due ?? "").isEmpty }
-        decided = (status.decided ?? []).map { Pick(repo: $0.repo, issue: $0.issue, pick: $0.pick, why: $0.why ?? "") }
+        decided = (status.decided ?? []).map { Pick(repo: $0.repo, issue: $0.issue, pick: $0.pick, why: $0.why ?? "", at: $0.at) }
         minutes = cards.reduce(0) { $0 + ($1.ask?.minutes ?? 2) }
     }
 }

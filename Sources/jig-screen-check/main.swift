@@ -44,6 +44,14 @@ check("inbox: the pick comes first", ["Refund all 4", "Refund who asks"], inbox.
 check("inbox: a session's id opens it", ["a1", "c3"], inbox.sessions.map(\.id))
 check("inbox: the owner's minutes", 4, inbox.minutes)
 check("inbox: what was decided without asking", ["shop#205", "site#71"], inbox.decided.map(\.name))
+check("inbox: a card and a session say since when they wait", [2, 13, 42, 3],
+      (inbox.cards.map(\.since) + inbox.sessions.map(\.since)).map { Int(now.timeIntervalSince($0 ?? now)) / 60 })
+check("inbox: a session that waits for a yes is known", [true, true], inbox.sessions.map(\.isApproval))
+check("inbox: a pick says how long ago it was made", ["3h ago", "22h ago"], inbox.decided.map { Inbox.ago($0.at, at: now) ?? "" })
+check("inbox: how long ago, in one unit", ["just now", "12m ago", "5h ago", "2d ago"],
+      [30, 750, 19_000, 200_000].map { Inbox.ago(now.addingTimeInterval(-$0), at: now) ?? "" })
+let oddPicks = try! StatusFile.decode(Data(#"{"updatedAt":"2026-11-27T19:00:00Z","agents":[],"items":[],"decided":[{"repo":"acme/shop","issue":1,"pick":"x","at":"soon"},{"repo":"acme/shop","issue":2,"pick":"y"}]}"#.utf8))
+check("inbox: a pick with no time, or an odd one, still shows", [true, true], Inbox(oddPicks).decided.map { $0.at == nil })
 func waits(_ json: String) -> Inbox {
     Inbox(try! StatusFile.decode(Data(#"{"updatedAt":"2026-11-27T19:00:00Z","agents":[],"decided":[],"items":[\#(json)]}"#.utf8)))
 }

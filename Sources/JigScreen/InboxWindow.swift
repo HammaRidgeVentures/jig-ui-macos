@@ -17,6 +17,8 @@ final class InboxModel: ObservableObject {
     /// By a card's id. A card that is over stays, with its words, until the status has dropped it.
     @Published private(set) var notes: [String: Note] = [:]
     @Published var unfolded = ""
+    /// False: the list of picks stops after the first few.
+    @Published var showsAllPicks = false
     @Published var typed: [String: String] = [:]
 
     private let store: StatusStore
@@ -94,9 +96,13 @@ final class InboxWindow: NSObject, NSWindowDelegate {
     private init(_ store: StatusStore) {
         self.store = store
         // A panel that does not activate the app: macOS may refuse to bring the app to the front.
-        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 640),
+        panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 700),
                         styleMask: [.titled, .closable, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.title = "Waits on you"
+        // The window is dark like the screen's panel, also on a Mac that is set to light.
+        panel.appearance = NSAppearance(named: .darkAqua)
+        panel.backgroundColor = InboxView.ground
+        panel.titlebarAppearsTransparent = true
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.hidesOnDeactivate = false

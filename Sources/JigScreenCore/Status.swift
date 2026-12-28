@@ -248,6 +248,11 @@ public struct StatusFile: Decodable, Equatable {
             return a
         }
         copy.limits = limits?.moved(by: by)
+        copy.decided = decided?.map { pick in
+            var p = pick
+            p.at = pick.at?.addingTimeInterval(by)
+            return p
+        }
         copy.fleets = fleets?.map { fleet in
             var f = fleet
             f.workers = fleet.workers.map { worker in
