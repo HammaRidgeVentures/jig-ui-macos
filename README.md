@@ -300,7 +300,9 @@ Sessions in the cloud and on another computer are not on the list.
 ### With Jig
 
 [Jig](https://hammaridgeventures.com/jig?utm_source=github&utm_medium=readme&utm_campaign=free-screen) is a paid Claude Code plugin that runs your GitHub issues as
-a work queue for agents. Jig Screen is free and works without it. With Jig, the screen has more:
+a work queue for agents. Jig Screen is free and works without it. To try Jig first, install
+[Jig Core](https://github.com/HammaRidgeVentures/jig-core), its free edition: one issue at a time.
+With the full Jig, the screen has more:
 
 - each question that waits on you, in full, with its answers as buttons
 - the counts of issues: decisions, to do, and shipped today, and which project they are in
